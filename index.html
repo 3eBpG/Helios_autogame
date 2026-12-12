@@ -1,0 +1,2229 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>HELIOS // PROTOCOL 3D v2 — Космическая автоматизация</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cer:#f6f3ec; --cer-d:#eae4d8; --card:#fffdf8; --ink:#1a1917; --mut:#655f56; --brd:#cfc8ba;
+    --saf:#e0521f; --saf-d:#b93d12; --cob:#1d5d8c; --em:#1c7c54; --pur:#6b2fb3; --reg:#cbb79e;
+    --c-log:#1c7c54; --c-prod:#d96b1f; --c-pwr:#1d5d8c; --c-sci:#6b2fb3;
+  }
+  *,*::before,*::after { box-sizing:border-box; user-select:none; -webkit-user-select:none; }
+  html,body { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:var(--reg); color:var(--ink); font-family:'Space Grotesk',system-ui,sans-serif; }
+  .mono { font-family:'IBM Plex Mono',monospace; }
+  .row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .col { display:flex; flex-direction:column; gap:6px; }
+  .sb { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .g2 { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; }
+  .g3 { display:grid; grid-template-columns:repeat(auto-fill,minmax(168px,1fr)); gap:7px; }
+  .g4 { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; }
+  .gm2 { display:grid; grid-template-columns:repeat(auto-fill,minmax(235px,1fr)); gap:10px; }
+  #mainCanvas { display:block; width:100%; height:100%; cursor:crosshair; touch-action:none; }
+
+  /* STYLE 01: NASA-PUNK HUD */
+  .np-panel,.np-strip { background:var(--cer); color:var(--ink); border:2px solid var(--ink); border-radius:6px; box-shadow:4px 4px 0 var(--ink); overflow:hidden; }
+  .np-panel.sm { box-shadow:3px 3px 0 var(--ink); }
+  .np-topbar { position:fixed; top:10px; left:10px; right:10px; z-index:20; display:flex; flex-wrap:wrap; align-items:stretch; justify-content:space-between; gap:8px; pointer-events:none; }
+  .np-strip { display:flex; align-items:stretch; pointer-events:auto; overflow-x:auto; max-width:100%; }
+  .np-cell { padding:6px 12px; border-right:1px solid var(--brd); display:flex; flex-direction:column; justify-content:center; gap:2px; white-space:nowrap; transition:background .12s; }
+  .np-cell:last-child { border-right:none; }
+  .np-cell.clk { cursor:pointer; }
+  .np-cell.clk:hover { background:var(--cer-d); }
+  .np-lbl { font-size:10px; font-weight:700; letter-spacing:.03em; color:var(--mut); display:flex; align-items:center; gap:5px; }
+  .np-val { font-family:'IBM Plex Mono',monospace; font-size:13px; font-weight:700; display:flex; align-items:center; gap:6px; }
+  .np-val.ok { color:var(--em); } .np-val.warn { color:var(--saf); } .np-val.sci { color:var(--cob); }
+
+  .mini-bar { width:84px; height:5px; background:var(--cer-d); border:1px solid var(--ink); border-radius:3px; overflow:hidden; margin-top:2px; }
+  .mini-bar-fill { height:100%; background:var(--em); transition:width .25s; }
+  .mini-bar-fill.warn { background:var(--saf); }
+  .mini-bar-fill.gold { background:linear-gradient(90deg,#e0521f,#f5a623); }
+  .pulse-badge { display:inline-flex; align-items:center; justify-content:center; background:var(--em); color:#fff; border-radius:10px; padding:1px 6px; font-size:10px; font-weight:700; animation:pop 1.6s infinite; }
+  @keyframes pop { 0%,100%{transform:scale(1)} 50%{transform:scale(1.1)} }
+
+  .np-btn { appearance:none; background:var(--cer); color:var(--ink); border:none; border-right:1px solid var(--brd); padding:8px 12px; cursor:pointer; white-space:nowrap; font:700 12px 'Space Grotesk',sans-serif; display:inline-flex; align-items:center; gap:6px; transition:background .1s,color .1s; }
+  .np-btn:last-child { border-right:none; }
+  .np-btn:hover { background:var(--cer-d); }
+  .np-btn.active { background:var(--ink); color:var(--cer); }
+  .np-btn.safety { background:var(--saf); color:#fff; } .np-btn.safety:hover { background:var(--saf-d); }
+  .np-btn.cad { background:#26221c; color:#f6b33c; } .np-btn.cad:hover { background:#3b352c; }
+  .np-btn.admin-on { background:var(--pur); color:#fff; }
+  .key-pill { font:700 9.5px 'IBM Plex Mono',monospace; opacity:.75; padding:1px 4px; border:1px solid currentColor; border-radius:3px; }
+
+  .btn { appearance:none; background:var(--card); color:var(--ink); border:2px solid var(--ink); border-radius:5px; padding:6px 11px; cursor:pointer; font:700 12px 'Space Grotesk',sans-serif; box-shadow:2px 2px 0 var(--ink); display:inline-flex; align-items:center; justify-content:center; gap:6px; transition:transform .08s,background .1s; }
+  .btn:hover { background:var(--cer-d); }
+  .btn:active { transform:translate(1px,1px); box-shadow:1px 1px 0 var(--ink); }
+  .btn.pri { background:var(--ink); color:var(--cer); } .btn.pri:hover { background:#33302c; }
+  .btn.saf { background:var(--saf); color:#fff; } .btn.saf:hover { background:var(--saf-d); }
+  .btn.em { background:var(--em); color:#fff; }
+  .btn.adm { background:var(--pur); color:#fff; }
+  .btn.sm { padding:4px 8px; font-size:11px; }
+
+  .left-col,.right-col { position:fixed; top:72px; z-index:15; display:flex; flex-direction:column; gap:8px; pointer-events:none; }
+  .left-col { left:10px; width:274px; max-width:44vw; max-height:calc(100vh - 200px); }
+  .right-col { right:10px; width:286px; max-width:46vw; align-items:flex-end; }
+  .left-col>*,.right-col>* { pointer-events:auto; width:100%; }
+  .card-head { display:flex; align-items:center; justify-content:space-between; padding:7px 11px; background:var(--ink); color:var(--cer); font-size:11px; font-weight:700; letter-spacing:.03em; }
+  .card-body { padding:10px 11px; font-size:12px; }
+
+  .inv-chip { background:var(--card); border:1px solid var(--brd); border-radius:4px; padding:5px 7px; display:flex; align-items:center; justify-content:space-between; font-size:11px; gap:4px; }
+  .item-ico { display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; vertical-align:middle; line-height:1; }
+  .ore-btn { appearance:none; background:var(--card); color:var(--ink); border:1.5px solid var(--brd); border-radius:4px; padding:3px 7px; cursor:pointer; font:700 11px 'Space Grotesk',sans-serif; display:inline-flex; align-items:center; gap:4px; }
+  .ore-btn:hover { background:var(--cer-d); border-color:var(--ink); }
+  .ore-btn.active { background:var(--ink); color:var(--cer); border-color:var(--ink); }
+
+  .chain-steps { display:flex; flex-direction:column; gap:5px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--brd); }
+  .chain-row { display:flex; align-items:center; gap:6px; font-size:11px; line-height:1.3; }
+  .chain-num { width:18px; height:18px; border-radius:50%; background:var(--ink); color:var(--cer); font:700 10px 'IBM Plex Mono',monospace; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+
+  .bottom-wrap { position:fixed; bottom:10px; left:50%; transform:translateX(-50%); z-index:20; display:flex; flex-direction:column; align-items:center; gap:6px; max-width:98vw; pointer-events:none; }
+  .context-card { pointer-events:auto; background:var(--cer); border:2px solid var(--ink); border-radius:6px; box-shadow:4px 4px 0 var(--ink); padding:8px 13px; max-width:96vw; min-width:340px; display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+  .pill { display:inline-flex; align-items:center; gap:5px; background:var(--cer-d); border:1px solid var(--brd); border-radius:4px; padding:2px 7px; font-size:11px; font-weight:600; }
+  .pill.ok { color:var(--em); border-color:var(--em); background:#eaf7f0; }
+  .pill.no { color:var(--saf); border-color:var(--saf); background:#fdeee9; }
+  .pill.pur { color:var(--pur); border-color:var(--pur); background:#f4ecfc; }
+
+  .dock-bar { pointer-events:auto; display:flex; align-items:stretch; background:var(--cer); border:2px solid var(--ink); border-radius:6px; box-shadow:5px 5px 0 var(--ink); overflow-x:auto; max-width:98vw; }
+  .dock-slot { appearance:none; background:transparent; color:var(--ink); border:none; border-right:1px solid var(--brd); padding:7px 8px 6px; min-width:68px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:3px; font:700 10px 'Space Grotesk',sans-serif; position:relative; border-top:3px solid transparent; transition:background .1s; }
+  .dock-slot:last-child { border-right:none; }
+  .dock-slot.cat-log { border-top-color:var(--c-log); } .dock-slot.cat-prod { border-top-color:var(--c-prod); }
+  .dock-slot.cat-pwr { border-top-color:var(--c-pwr); } .dock-slot.cat-sci { border-top-color:var(--c-sci); }
+  .dock-slot:hover { background:var(--cer-d); }
+  .dock-slot.active { background:var(--ink); color:var(--cer); }
+  .dock-slot.danger { background:#fbe9e5; color:#9c2b0e; border-top-color:var(--saf); }
+  .dock-slot.danger.active { background:var(--saf); color:#fff; }
+  .dock-slot.locked { opacity:.45; }
+  .dock-slot .k { position:absolute; top:3px; right:4px; font:700 8.5px 'IBM Plex Mono',monospace; opacity:.6; }
+  .dock-slot .lbl { white-space:nowrap; line-height:1.1; }
+
+  #tooltip { position:fixed; z-index:40; pointer-events:none; display:none; background:var(--ink); color:var(--cer); padding:7px 10px; border-radius:5px; font-size:11.5px; border:1.5px solid #57534e; max-width:270px; line-height:1.45; box-shadow:3px 3px 0 rgba(0,0,0,.35); }
+  #toastBox { position:fixed; top:72px; left:50%; transform:translateX(-50%); z-index:90; display:flex; flex-direction:column; align-items:center; gap:6px; pointer-events:none; }
+  .toast-item { background:var(--ink); color:var(--cer); border:2px solid var(--cer); border-radius:5px; box-shadow:4px 4px 0 rgba(0,0,0,.45); padding:8px 15px; font-size:12px; font-weight:600; }
+  .toast-item.accent { border-color:var(--saf); background:#2b1812; }
+
+  .modal-bg { position:fixed; inset:0; z-index:60; background:rgba(25,24,22,.72); display:none; align-items:center; justify-content:center; padding:14px; }
+  .modal-bg.open { display:flex; }
+  .modal { background:var(--cer); border:2px solid var(--ink); border-radius:8px; box-shadow:8px 8px 0 var(--ink); width:100%; max-width:820px; max-height:88vh; display:flex; flex-direction:column; overflow:hidden; }
+  .modal-scr { padding:15px; overflow-y:auto; flex:1; }
+  .subcard { background:var(--card); border:1.5px solid var(--ink); border-radius:5px; padding:10px; display:flex; flex-direction:column; justify-content:space-between; gap:8px; }
+  .subcard.done { background:#e8f4ee; border-color:var(--em); }
+
+  /* STYLE 02: RETRO-1978 2D CAD EDITOR */
+  #cadOverlay { position:fixed; inset:0; z-index:70; display:none; background:#c8c0b1 radial-gradient(rgba(0,0,0,.06) 1px,transparent 0) 0 0/16px 16px; padding:12px; gap:12px; }
+  #cadOverlay.open { display:flex; }
+  .cad-crt { flex:1; background:#26231e; padding:12px; min-width:0; border-radius:10px; border:3px solid; border-color:#8f887a #ece6d9 #ece6d9 #8f887a; box-shadow:inset 0 0 22px rgba(0,0,0,.92); display:flex; flex-direction:column; }
+  .cad-bezel { flex:1; position:relative; background:#0f0d09; overflow:hidden; border:2px solid #12100c; border-radius:14px; box-shadow:inset 0 0 42px rgba(0,0,0,.95); }
+  #cadCanvas { width:100%; height:100%; display:block; cursor:crosshair; }
+  .cad-scan { position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px); }
+  .cad-hdr { position:absolute; top:10px; left:14px; right:14px; pointer-events:none; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:12px; font-weight:700; color:#f6b33c; text-shadow:0 0 8px rgba(245,166,35,.55); }
+  .cad-hover { position:absolute; bottom:12px; left:14px; right:14px; pointer-events:none; background:rgba(18,15,10,.9); border:1.5px solid rgba(246,179,60,.65); border-radius:6px; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; color:#fde8b8; font-size:12px; }
+  .cad-side { width:360px; flex-shrink:0; background:#d6cfc2; border-radius:8px; border:2px solid; border-color:#eeeae0 #8c8475 #8c8475 #eeeae0; padding:12px; color:#1f1d19; display:flex; flex-direction:column; gap:9px; overflow-y:auto; }
+  .cad-plate { background:#23201b; color:#f6b33c; padding:9px 11px; border-radius:6px; border:2px solid #0e0d0a; }
+  .cad-exp { background:#1a1712; color:#fde8b8; border:1.5px solid #6e5934; border-radius:6px; padding:8px 10px; font-size:11.5px; line-height:1.4; }
+  .cad-sec { font:700 11px 'Chakra Petch',sans-serif; letter-spacing:.08em; text-transform:uppercase; color:#3d382f; border-bottom:2px solid #a8a090; padding-bottom:3px; margin-top:2px; }
+  .cad-btn { appearance:none; width:100%; text-align:left; cursor:pointer; background:#e6e0d4; color:#1f1d19; padding:6px 8px; border-radius:4px; font:700 11.5px 'Space Grotesk',sans-serif; border:2px solid; border-color:#f7f4ed #8b8374 #756e60 #f7f4ed; border-bottom-width:3px; display:flex; align-items:center; justify-content:space-between; gap:5px; }
+  .cad-btn:active,.cad-btn.active { background:#26221c; color:#f6b33c; border-color:#12100c #6b6457 #6b6457 #12100c; border-bottom-width:2px; }
+  .cad-led { width:8px; height:8px; border-radius:50%; background:#6b6458; border:1px solid #1f1d19; flex-shrink:0; }
+  .cad-btn.active .cad-led { background:#ff9d00; box-shadow:0 0 8px #ff9d00; }
+  .cad-btn.deploy { background:#c84323; color:#fff8ee; justify-content:center; padding:10px 12px; font-size:12.5px; border-color:#e87254 #7d2511 #631b0b #e87254; }
+  .cad-btn.deploy:hover { background:#d64e2c; }
+  .cad-sel { width:100%; background:#23201b; color:#f6b33c; border:2px inset #8c8475; border-radius:4px; padding:6px 8px; font:600 11.5px 'Space Grotesk',sans-serif; }
+  .cad-meter { background:#ebe6db; border:2px inset #a39b8c; border-radius:4px; padding:4px; }
+
+  /* STYLE 04: 3D ORBITAL INFINITE DYSON SPHERE */
+  #orbitOverlay { position:fixed; inset:0; z-index:75; display:none; background:#0c1118; }
+  #orbitOverlay.open { display:block; }
+  #orbitCanvas { width:100%; height:100%; display:block; cursor:grab; }
+  #orbitCanvas:active { cursor:grabbing; }
+  .orb-tl { position:absolute; top:16px; left:18px; pointer-events:none; border-left:4px solid #f4a236; padding-left:12px; color:#f2ede4; }
+  .orb-tr { position:absolute; top:16px; right:18px; display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  .orb-btn { appearance:none; background:rgba(18,24,33,.9); color:#f2ede4; border:1.5px solid rgba(242,237,228,.3); border-radius:6px; padding:9px 13px; cursor:pointer; font:700 12px 'Space Grotesk',sans-serif; }
+  .orb-btn:hover { border-color:#f2ede4; background:rgba(242,237,228,.14); }
+  .orb-btn.acc { background:#d95d39; border-color:#f08262; color:#fff; }
+  .orb-btn.pur { background:#6b2fb3; border-color:#a672e8; color:#fff; }
+  .orb-card { position:absolute; top:82px; left:18px; width:292px; max-width:88vw; background:rgba(15,20,28,.88); border:1.5px solid rgba(244,185,66,.42); border-radius:8px; padding:12px 14px; color:#f2ede4; display:flex; flex-direction:column; gap:9px; }
+  .orb-bar { width:100%; height:8px; background:rgba(255,255,255,.1); border-radius:4px; overflow:hidden; margin-top:3px; }
+  .orb-bar>div { height:100%; border-radius:4px; transition:width .3s; }
+  .orb-tags { display:flex; flex-wrap:wrap; gap:4px; max-height:76px; overflow-y:auto; }
+  .shell-pill { font:700 10px 'IBM Plex Mono',monospace; padding:2px 6px; border-radius:4px; border:1px solid rgba(255,255,255,.22); background:rgba(255,255,255,.06); }
+  .orb-bot { position:absolute; bottom:18px; left:50%; transform:translateX(-50%); background:rgba(15,20,28,.92); border:1.5px solid rgba(242,237,228,.25); border-radius:8px; padding:10px 18px; display:flex; gap:20px; flex-wrap:wrap; justify-content:center; color:#f2ede4; max-width:94vw; }
+  .orb-lbl { font-size:10px; color:#9ea8b3; font-weight:600; }
+  .orb-val { font:700 15px 'IBM Plex Mono',monospace; color:#f4b942; margin-top:2px; }
+
+   html,body { height:100dvh; overscroll-behavior:none; }
+  #cadCanvas,#orbitCanvas { touch-action:none; }
+  .mob-only { display:none !important; }
+  .np-topbar,.dock-bar { scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+  .np-topbar::-webkit-scrollbar,.dock-bar::-webkit-scrollbar { display:none; }
+
+  @media (max-width:920px) {
+    #cadOverlay.open { flex-direction:column; padding:8px; gap:8px; }
+    .cad-crt { flex:1; min-height:44dvh; padding:8px; }
+    .cad-side { width:100%; max-height:46dvh; padding:9px; gap:7px; }
+  }
+  @media (max-width:720px) {
+    .mob-only { display:inline-flex !important; }
+    .key-pill,.dock-slot .k { display:none; }
+    .np-topbar { top:max(6px,env(safe-area-inset-top)); left:6px; right:6px; gap:5px; }
+    .np-strip { box-shadow:3px 3px 0 var(--ink); }
+    .np-cell { padding:4px 8px; }
+    .np-lbl { font-size:9px; }
+    .np-val { font-size:11.5px; }
+    .mini-bar { width:60px; }
+    .np-btn { padding:6px 9px; font-size:11px; gap:4px; }
+
+    /* Левая панель и карточка слоёв открываются по кнопке вместо полного скрытия */
+    .left-col { display:none; top:104px; left:6px; right:6px; width:auto; max-width:none; max-height:calc(100dvh - 230px); overflow-y:auto; z-index:35; }
+    .left-col.mob-open { display:flex; }
+
+    /* Инспектор постройки не перекрывает верхнюю панель и док */
+    .right-col { top:104px; right:6px; left:6px; width:auto; max-width:none; max-height:calc(100dvh - 240px); overflow-y:auto; z-index:36; }
+
+    .bottom-wrap { bottom:max(6px,env(safe-area-inset-bottom)); gap:4px; }
+    .context-card { min-width:0; width:96vw; font-size:11px; padding:6px 9px; gap:6px; box-shadow:3px 3px 0 var(--ink); }
+    .dock-slot { min-width:58px; padding:6px 6px 5px; }
+
+    /* 3D Орбита на узком экране */
+    .orb-tl { top:10px; left:10px; right:10px; border-left-width:3px; padding-left:8px; }
+    .orb-tl h2 { font-size:13.5px !important; }
+    .orb-tl div { font-size:10.5px !important; }
+    .orb-tr { top:62px; left:10px; right:10px; justify-content:flex-start; gap:5px; }
+    .orb-btn { padding:6px 9px; font-size:11px; }
+    .orb-card { display:none; top:112px; left:10px; right:10px; width:auto; max-width:none; z-index:80; }
+    .orb-card.mob-open { display:flex; }
+    .orb-bot { bottom:max(10px,env(safe-area-inset-bottom)); padding:7px 10px; gap:10px; width:95vw; }
+    .orb-val { font-size:12.5px; }
+
+    .modal-bg { padding:8px; }
+    .g4 { grid-template-columns:repeat(2,1fr); }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="mainCanvas"></canvas>
+
+<header class="np-topbar">
+  <div class="np-strip">
+    <div class="np-cell clk" onclick="centerCamera()" title="Вернуть камеру к Хабу"><span class="np-lbl">БАЗА ГЕЛИОС-IV</span><span class="np-val">ЦЕНТР ХАБА</span></div>
+    <div class="np-cell" title="Выработка / Потребление энергии"><span class="np-lbl">ЭНЕРГОСЕТЬ <span id="hudPowerTag" style="color:var(--em)">(НОРМА)</span></span><span class="np-val ok" id="hudPower">60 / 0 МВт</span><div class="mini-bar"><div class="mini-bar-fill" id="hudPowerBar" style="width:0%"></div></div></div>
+    <div class="np-cell clk" onclick="openModal('techModal')" title="Открыть Технологии"><span class="np-lbl">НАУКА <span id="hudTechBadge" class="pulse-badge" style="display:none">!</span></span><span class="np-val sci" id="hudSci">0 очков</span></div>
+    <div class="np-cell clk" onclick="openOrbit3D()" title="3D Сфера Дайсона"><span class="np-lbl">СФЕРА ДАЙСОНА · <b id="hudSphereLayer" style="color:var(--saf)">СЛОЙ 1</b></span><span class="np-val warn" id="hudSphere">0% · 0 МВт</span><div class="mini-bar"><div class="mini-bar-fill gold" id="hudSphereBar" style="width:0%"></div></div></div>
+  </div>
+  <div class="np-strip">
+    <button class="np-btn" id="btnPause" onclick="togglePause()">Пауза</button>
+    <button class="np-btn active" id="spd1" onclick="setSpeed(1)">1×</button>
+    <button class="np-btn" id="spd2" onclick="setSpeed(2)">2×</button>
+    <button class="np-btn" id="spd4" onclick="setSpeed(4)">4×</button>
+    <button class="np-btn" id="spd10" style="display:none" onclick="setSpeed(10)">10×</button>
+    <button class="np-btn" id="btnCamMode" onclick="toggleCameraMode()">3D Вид</button>
+    <button class="np-btn mob-only" id="btnMobLeft" onclick="toggleMobileLeft()">Задачи</button>
+  </div>
+  <div class="np-strip">
+    <button class="np-btn cad" onclick="openCadEditor()">Чертежи 2D <span class="key-pill">P</span></button>
+    <button class="np-btn safety" onclick="openOrbit3D()">Сфера 3D <span class="key-pill">V</span></button>
+    <button class="np-btn" onclick="openModal('techModal')">Технологии <span class="key-pill">T</span></button>
+    <button class="np-btn" onclick="openModal('craftModal')">Склад и Крафт <span class="key-pill">C</span></button>
+    <button class="np-btn" id="btnAdminTop" onclick="openModal('adminModal')">Песочница <span class="key-pill">F9</span></button>
+    <button class="np-btn" id="btnAudio" onclick="toggleAudio()">Звук: Вкл</button>
+  </div>
+</header>
+
+<aside class="left-col">
+  <div class="np-panel">
+    <div class="card-head"><span id="missionPhase">ЭТАП 1 ИЗ 5</span><span style="cursor:pointer" onclick="toggleMissionCard()" id="missionMinBtn">Свернуть</span></div>
+    <div class="card-body" id="missionBody">
+      <div style="font-weight:700;font-size:13.5px;margin-bottom:4px" id="missionTitle">Запуск первой линии</div>
+      <div style="font-size:11.5px;color:var(--mut);line-height:1.45;margin-bottom:8px" id="missionDesc"></div>
+      <div id="missionChecks" class="col" style="gap:5px;font-size:11.5px"></div>
+      <div style="margin-top:8px">
+        <button class="btn sm" style="width:100%" onclick="toggleChainGuide()">Как построить Сферу? (Схема)</button>
+        <div class="chain-steps" id="chainGuideBox" style="display:none">
+          <div class="chain-row"><span class="chain-num">1</span><span>Поставьте <b>Бур</b> в любом месте и выберите нужную руду (Железо, Медь, Уголь, Кремний, Титан).</span></div>
+          <div class="chain-row"><span class="chain-num">2</span><span>Ведите <b>Конвейер</b> в <b>Плавильню</b> ➔ получите слитки.</span></div>
+          <div class="chain-row"><span class="chain-num">3</span><span>Подайте слитки в <b>Сборщик</b> ➔ Каркасы, Микросхемы, Паруса, Узлы.</span></div>
+          <div class="chain-row"><span class="chain-num">4</span><span>Загрузите Паруса и Узлы в <b>Рельсотрон</b> ➔ он строит <b>Сферу Дайсона</b> слоями бесконечно!</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="np-panel sm">
+    <div class="card-head"><span>РЕСУРСЫ В ХАБЕ</span><span style="cursor:pointer;color:#f6b33c" onclick="openModal('craftModal')">Крафт +</span></div>
+    <div class="card-body" style="padding:7px"><div class="g2" style="gap:5px" id="quickInv"></div></div>
+  </div>
+</aside>
+
+<aside class="right-col">
+  <div class="np-panel" id="inspectorCard" style="display:none">
+    <div class="card-head"><span id="inspTitle">НАСТРОЙКА ПОСТРОЙКИ</span><span style="cursor:pointer" onclick="closeInspector()">Закрыть</span></div>
+    <div class="card-body col" style="gap:8px" id="inspBody"></div>
+  </div>
+</aside>
+
+<div class="bottom-wrap">
+  <div class="context-card" id="contextCard"></div>
+  <div class="dock-bar" id="hotbar"></div>
+</div>
+<div id="tooltip"></div>
+<div id="toastBox"></div>
+
+<!-- 2D BLUEPRINT CAD TERMINAL [P] -->
+<section id="cadOverlay">
+  <div class="cad-crt"><div class="cad-bezel">
+    <canvas id="cadCanvas"></canvas><div class="cad-scan" id="cadScanlines"></div>
+    <div class="cad-hdr"><span>РЕДАКТОР ЧЕРТЕЖЕЙ 2D · СЕТКА 16×16</span><span id="cadStatusReadout">Модулей: 0</span></div>
+    <div class="cad-hover" id="cadHoverCard"><span>Наведите на сетку или выберите готовый завод справа.</span><span class="mono" style="color:#8ac97c">16×16</span></div>
+  </div></div>
+  <div class="cad-side">
+    <div class="cad-plate">
+      <div class="sb"><div><strong style="font-size:13.5px">ПУЛЬТ ЧЕРТЕЖЕЙ</strong><div style="font-size:10.5px;color:#d6c7a9">Соберите схему в 2D и перенесите в 3D</div></div><button class="cad-btn" style="width:auto;padding:5px 9px" onclick="closeCadEditor()">Закрыть</button></div>
+      <div class="sb" style="margin-top:7px;font-size:11px;border-top:1px solid #453f35;padding-top:5px"><span>Энергобаланс чертежа:</span><strong id="cadPowerText">+0 / -0 МВт</strong></div>
+    </div>
+    <div class="cad-meter"><canvas id="cadMeter" width="300" height="58" style="width:100%;height:auto;display:block"></canvas></div>
+    <div class="cad-sec">1. Готовые заводы (можно сразу ставить!)</div>
+    <select id="cadPresetSelect" class="cad-sel" onchange="loadCadPreset(this.value)"></select>
+    <div class="g2"><button class="cad-btn" onclick="saveCadAsCustom()"><span>Сохранить свой</span><span class="cad-led"></span></button><button class="cad-btn" onclick="clearCadGrid()"><span>Очистить сетку</span><span>✕</span></button></div>
+    <div class="cad-sec">2. Постройки и логистика</div>
+    <div class="g2" id="cadToolGrid"></div>
+    <div class="cad-exp" id="cadToolExplainer"></div>
+    <div id="cadContextCfg" class="col" style="gap:5px">
+      <div class="cad-sec">3. Настройка выбранного станка</div>
+      <div id="cadCfgRecipeWrap" style="display:none"><div style="font-size:10.5px;font-weight:700;margin-bottom:3px">Что будет делать Сборщик:</div>
+        <select id="cadRecipeSel" class="cad-sel" onchange="setCadRecipe(this.value)">
+          <option value="frame">Стальной каркас (2 Железа)</option>
+          <option value="circuit" selected>Микросхема (1 Железо + 2 Меди)</option>
+          <option value="solar_cell">Фотоэлемент (2 Кремния + 1 Медь)</option>
+          <option value="science_cube">Матрица Науки (1 Микросх. + 1 Каркас)</option>
+          <option value="solar_sail">Солнечный парус (1 Фотоэл. + 1 Микросх.)</option>
+          <option value="sphere_node">Узел Сферы (2 Титана + 2 Микросх. + 1 Каркас)</option>
+        </select>
+      </div>
+      <div id="cadCfgOreWrap" style="display:none"><div style="font-size:10.5px;font-weight:700;margin-bottom:3px">Какой ресурс добывает Бур:</div>
+        <select id="cadOreHintSel" class="cad-sel" onchange="setCadOreHint(this.value)">
+          <option value="iron_ore">Железная руда</option><option value="copper_ore">Медная руда</option><option value="coal">Уголь</option><option value="silicon_ore">Кремний</option><option value="titanium_ore">Титан</option>
+        </select>
+      </div>
+      <div id="cadCfgDroneWrap" style="display:none"><div style="font-size:10.5px;font-weight:700;margin-bottom:3px">Режим Дрон-Башни и груз:</div>
+        <div class="row" style="flex-wrap:nowrap"><select id="cadDroneModeSel" class="cad-sel" style="flex:1" onchange="setCadDroneCfg()"><option value="supply">Отдавать</option><option value="demand">Принимать</option></select><select id="cadDroneItemSel" class="cad-sel" style="flex:1" onchange="setCadDroneCfg()"></select></div>
+      </div>
+    </div>
+    <div class="cad-sec">4. Размещение на 3D-планете</div>
+    <div id="cadCostSummary" style="font-size:11px;background:#ebe6db;border:1px solid #a8a090;border-radius:4px;padding:6px 8px;line-height:1.4"></div>
+    <button class="cad-btn" id="cadEraseBtn" onclick="toggleCadErase()"><span>Ластик (стереть клетку)</span><span class="cad-led"></span></button>
+    <div class="g2"><button class="cad-btn" onclick="rotateCadTool()"><span>Повернуть [R]</span><span id="cadRotBadge">→</span></button><button class="cad-btn active" id="cadScanToggle" onclick="toggleCadScanlines()"><span>Эффект экрана</span><span class="cad-led"></span></button></div>
+    <button class="cad-btn deploy" onclick="deployCadTo3D()">ПЕРЕНЕСТИ ЧЕРТЁЖ НА 3D-БАЗУ</button>
+  </div>
+</section>
+
+<!-- 3D ORBITAL INFINITE DYSON SPHERE [V] -->
+<section id="orbitOverlay">
+  <canvas id="orbitCanvas"></canvas>
+  <div class="orb-tl"><h2 style="font-size:19px;margin:0">ЗВЕЗДА ГЕЛИОС // БЕСКОНЕЧНАЯ СФЕРА ДАЙСОНА</h2><div style="font-size:12px;color:#a7b4c2;margin-top:3px">Тяните ЛКМ — вращать · Колесо — зум · Каждый завершённый слой открывает новую оболочку без потолка!</div></div>
+  <div class="orb-tr">
+    <button class="orb-btn mob-only" onclick="toggleMobileOrbCard()">Слои</button>
+    <button class="orb-btn" onclick="fitOrbitCamera()">Вписать всю Сферу</button>
+    <button class="orb-btn acc" onclick="triggerOrbitTestVolley()">Залп с планеты</button>
+    <button class="orb-btn pur" onclick="orbitScaleLayer(1)">+1 Слой (Тест)</button>
+    <button class="orb-btn pur" onclick="orbitScaleLayer(5)">+5 Слоёв</button>
+    <button class="orb-btn" onclick="closeOrbit3D()">Вернуться на базу [V]</button>
+  </div>
+  <div class="orb-card">
+    <div class="sb"><strong style="font-size:13.5px;color:#f4b942" id="orbLayerTitle">СТРОИТСЯ: СЛОЙ 1</strong><span class="mono" style="font-size:11px;color:#38bdf8" id="orbLayerStyle">Каркас</span></div>
+    <div style="font-size:11.5px;color:#c8d2dc;line-height:1.4">Сфера разрастается концентрическими оболочками бесконечно и ускоряет вашу базу на +25% за слой!</div>
+    <div><div class="sb" style="font-size:11.5px"><span>Солнечные паруса</span><strong class="mono" style="color:#f4b942" id="orbLayerSails">0 / 40</strong></div><div class="orb-bar"><div id="orbSailBar" style="width:0%;background:#f4b942"></div></div></div>
+    <div><div class="sb" style="font-size:11.5px"><span>Узлы каркаса</span><strong class="mono" style="color:#38bdf8" id="orbLayerNodes">0 / 20</strong></div><div class="orb-bar"><div id="orbNodeBar" style="width:0%;background:#38bdf8"></div></div></div>
+    <div style="border-top:1px solid rgba(255,255,255,.14);padding-top:7px"><div style="font-size:11px;color:#9ea8b3;margin-bottom:5px">Активные оболочки:</div><div class="orb-tags" id="orbShellTags"></div></div>
+  </div>
+  <div class="orb-bot">
+    <div><div class="orb-lbl">ЗАВЕРШЕНО СЛОЁВ</div><div class="orb-val" id="orbCompleted" style="color:#38bdf8">0</div></div>
+    <div><div class="orb-lbl">ВСЕГО ПАРУСОВ</div><div class="orb-val" id="orbSails">0</div></div>
+    <div><div class="orb-lbl">ВСЕГО УЗЛОВ</div><div class="orb-val" id="orbNodes">0</div></div>
+    <div><div class="orb-lbl">РАДИУС СФЕРЫ</div><div class="orb-val" id="orbRadius">2.5 а.е.</div></div>
+    <div><div class="orb-lbl">МОЩНОСТЬ СФЕРЫ</div><div class="orb-val" id="orbMW">0 МВт</div></div>
+    <div><div class="orb-lbl">БОНУС БАЗЕ</div><div class="orb-val" id="orbBonus" style="color:#4ade80">+0% скорости</div></div>
+  </div>
+</section>
+
+<!-- MODALS -->
+<div id="techModal" class="modal-bg"><div class="modal"><div class="card-head"><span>ТЕХНОЛОГИИ · ДОСТУПНО: <b id="techSciAmt">0</b> НАУКИ</span><span style="cursor:pointer" onclick="closeAllModals()">Закрыть</span></div><div class="modal-scr gm2" id="techGrid"></div></div></div>
+<div id="craftModal" class="modal-bg"><div class="modal"><div class="card-head"><span>СКЛАД ХАБА И РУЧНОЙ КРАФТ</span><span style="cursor:pointer" onclick="closeAllModals()">Закрыть</span></div><div class="modal-scr col" style="gap:14px"><div><div class="np-lbl" style="margin-bottom:6px">РЕСУРСЫ НА СКЛАДЕ</div><div class="g3" id="craftInvGrid"></div></div><div><div class="np-lbl" style="margin-bottom:6px">МГНОВЕННЫЙ КРАФТ (+1 ИЛИ +5)</div><div class="gm2" id="craftRecGrid"></div></div></div></div></div>
+<div id="adminModal" class="modal-bg"><div class="modal"><div class="card-head" style="background:var(--pur)"><span>РЕЖИМ ПЕСОЧНИЦЫ И ТЕСТОВ [F9]</span><span style="cursor:pointer" onclick="closeAllModals()">Закрыть</span></div><div class="modal-scr col" style="gap:12px" id="adminBody"></div></div></div>
+<div id="welcomeModal" class="modal-bg"><div class="modal" style="max-width:560px"><div class="card-head"><span>HELIOS // PROTOCOL 3D — ДОБРО ПОЖАЛОВАТЬ</span><span>ГЕЛИОС-IV</span></div><div class="modal-scr col" style="gap:13px">
+  <div style="font-size:20px;font-weight:700">Постройте бесконечную Сферу Дайсона!</div>
+  <div style="font-size:13px;line-height:1.55;color:#3d3a35">Осваивайте гигантское плато <b>96×96</b>: ставьте <b>Глубинные Буры</b> в любом месте (они сами добывают выбранную вами руду), переплавляйте слитки, собирайте детали и запускайте их <b>Рельсотронами</b> на орбиту. Каждый завершённый слой Сферы даёт <b>+25% к скорости всей базы</b>!</div>
+  <div style="background:var(--cer-d);border:1.5px solid var(--brd);border-radius:6px;padding:10px 12px;font-size:12px;line-height:1.65">
+    <div><b>Камера:</b> <b>WASD</b> — движение · <b>ПКМ+тянуть / Q,E</b> — поворот · <b>TAB</b> — вид сверху</div>
+    <div><b>Конвейеры:</b> Зажмите ЛКМ и ведите — повороты и мосты строятся сами!</div>
+    <div><b>Экраны:</b> <b>[P]</b> — 2D Чертежи · <b>[V]</b> — 3D Сфера Дайсона · <b>[F9]</b> — Песочница</div>
+  </div>
+  <div class="g2" style="gap:10px">
+    <button class="btn saf" style="padding:11px" onclick="startSession(true)"><div style="text-align:center">БЫСТРЫЙ СТАРТ<br><span style="font-size:10.5px;font-weight:500;opacity:.9">Готовая линия железа + ресурсы</span></div></button>
+    <button class="btn pri" style="padding:11px" onclick="startSession(false)"><div style="text-align:center">ЧИСТАЯ ПЛАНЕТА<br><span style="font-size:10.5px;font-weight:500;opacity:.85">Построить всё с нуля</span></div></button>
+  </div>
+</div></div></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. COMPACT DATA DEFINITIONS, ICONS & ASCII BLUEPRINTS
+  // =========================================================================
+  const $ = id => document.getElementById(id);
+  const MAP_SIZE = 96, HUB_X = 48, HUB_Y = 48;
+  const SAVE_KEY = 'helios_protocol_3d_save_v1', CUSTOM_BP_KEY = 'helios_protocol_3d_custom_bp_v1';
+  const MINER_ORES = ['iron_ore','copper_ore','coal','silicon_ore','titanium_ore'];
+  const DIRS = [
+    { dx:1, dy:0, rotY:0, name:'Вправо', arrow:'→' },
+    { dx:0, dy:1, rotY:-Math.PI/2, name:'Вниз', arrow:'↓' },
+    { dx:-1, dy:0, rotY:Math.PI, name:'Влево', arrow:'←' },
+    { dx:0, dy:-1, rotY:Math.PI/2, name:'Вверх', arrow:'↑' }
+  ];
+
+  // Compact Items table: [name, short, tag, color, hex, svgBody]
+  const RAW_ITEMS = {
+    iron_ore:        ['Железная руда','Жел.руда','Железо','#5b6778',0x5b6778,'<polygon points="6,19 3,12 9,4 17,6 21,14 15,20" fill="#64748b" stroke="#1a1917" stroke-width="1.8" stroke-linejoin="round"/><polygon points="9,4 13,12 6,19 3,12" fill="#94a3b8"/><path d="M13,12L17,6M13,12L15,20" stroke="#1a1917" stroke-width="1.3"/>'],
+    copper_ore:      ['Медная руда','Мед.руда','Медь','#d96b27',0xd96b27,'<polygon points="5,19 3,11 10,4 19,7 20,16 13,20" fill="#d96b27" stroke="#1a1917" stroke-width="1.8" stroke-linejoin="round"/><polygon points="10,4 12,12 5,19 3,11" fill="#f59e56"/><circle cx="15" cy="12" r="2" fill="#fde047"/>'],
+    coal:            ['Уголь','Уголь','Уголь','#2b2d30',0x2b2d30,'<polygon points="5,18 4,10 11,4 19,8 20,16 12,20" fill="#2d3036" stroke="#1a1917" stroke-width="1.8" stroke-linejoin="round"/><polygon points="11,4 12,11 5,18 4,10" fill="#4b5059"/><path d="M12,11L19,8M12,11L15,17" stroke="#111" stroke-width="1.4"/>'],
+    silicon_ore:     ['Кремниевая руда','Кремн.руда','Кремний','#2b8cbe',0x2b8cbe,'<polygon points="11,2 16,10 14,20 7,20 5,10" fill="#2b8cbe" stroke="#1a1917" stroke-width="1.7" stroke-linejoin="round"/><polygon points="17,7 21,13 18,20 14,20 15,12" fill="#67d4f7" stroke="#1a1917" stroke-width="1.5" stroke-linejoin="round"/><path d="M11,2V20" stroke="#bae6fd" stroke-width="1.3"/>'],
+    titanium_ore:    ['Титановая руда','Тит.руда','Титан','#7e4bb8',0x7e4bb8,'<polygon points="4,16 7,6 15,3 21,10 17,20 8,20" fill="#7e4bb8" stroke="#1a1917" stroke-width="1.8" stroke-linejoin="round"/><polygon points="7,6 13,12 8,20 4,16" fill="#b48cf0"/><polygon points="15,3 13,12 21,10" fill="#d8b4fe"/>'],
+    iron_ingot:      ['Железный слиток','Железо','Железо','#9aa8b8',0xb8c2cc,'<polygon points="3,16 7,7 17,7 21,16" fill="#cbd5e1" stroke="#1a1917" stroke-width="1.8" stroke-linejoin="round"/><polygon points="7,7 17,7 15,11 9,11" fill="#f8fafc"/><polygon points="3,16 9,11 15,11 21,16" fill="#94a3b8" stroke="#1a1917" stroke-width="1.2"/>'],
+    copper_ingot:    ['Медный слиток','Медь','Медь','#e67e35',0xe67e35,'<polygon points="3,16 7,7 17,7 21,16" fill="#ea8238" stroke="#1a1917" stroke-width="1.8" stroke-linejoin="round"/><polygon points="7,7 17,7 15,11 9,11" fill="#fdba74"/><polygon points="3,16 9,11 15,11 21,16" fill="#c25614" stroke="#1a1917" stroke-width="1.2"/>'],
+    silicon_crystal: ['Кристалл кремния','Кремний','Кремний','#38bdf8',0x38bdf8,'<polygon points="12,2 19,9 12,22 5,9" fill="#38bdf8" stroke="#1a1917" stroke-width="1.7" stroke-linejoin="round"/><polygon points="12,2 19,9 12,11" fill="#bae6fd"/><polygon points="12,2 5,9 12,11" fill="#0284c7"/><line x1="12" y1="2" x2="12" y2="22" stroke="#e0f2fe" stroke-width="1.2"/>'],
+    titanium_ingot:  ['Титановый сплав','Титан','Титан','#a876e8',0xa876e8,'<polygon points="3,16 7,6 17,6 21,16" fill="#a876e8" stroke="#1a1917" stroke-width="1.8" stroke-linejoin="round"/><polygon points="7,6 17,6 15,10 9,10" fill="#e9d5ff"/><line x1="6" y1="13" x2="18" y2="13" stroke="#1a1917" stroke-width="1.4"/>'],
+    frame:           ['Стальной каркас','Каркас','Каркас','#64748b',0x64748b,'<rect x="3" y="3" width="18" height="18" rx="1.5" fill="#cbd5e1" stroke="#1a1917" stroke-width="2"/><rect x="7" y="7" width="10" height="10" fill="#f6f3ec" stroke="#1a1917" stroke-width="1.5"/><path d="M4,4L20,20M20,4L4,20" stroke="#475569" stroke-width="2"/>'],
+    circuit:         ['Микросхема','Микросх.','Схема','#1f9d68',0x1f9d68,'<path d="M8,2v3M12,2v3M16,2v3M8,19v3M12,19v3M16,19v3M2,8h3M2,12h3M2,16h3M19,8h3M19,12h3M19,16h3" stroke="#ca8a04" stroke-width="1.8" stroke-linecap="round"/><rect x="5" y="5" width="14" height="14" rx="2" fill="#1c9c64" stroke="#1a1917" stroke-width="1.8"/><rect x="9" y="9" width="6" height="6" fill="#1a1917"/><circle cx="12" cy="12" r="1.4" fill="#fde047"/>'],
+    solar_cell:      ['Фотоэлемент','Фотоэл.','Фото','#1f64a8',0x1f64a8,'<polygon points="3,19 7,5 21,5 17,19" fill="#1d5d9c" stroke="#1a1917" stroke-width="1.8" stroke-linejoin="round"/><path d="M12,5L10,19M16.5,5L14.5,19M5.5,10H19.5M4.2,14.5H18.2" stroke="#93c5fd" stroke-width="1.3"/>'],
+    science_cube:    ['Матрица науки','Матрица','Наука','#5347d6',0x5347d6,'<polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="#5b4ce0" stroke="#1a1917" stroke-width="1.7" stroke-linejoin="round"/><polygon points="12,2 21,7 12,12 3,7" fill="#8b7cf6"/><path d="M12,12v10M12,12L3,7M12,12L21,7" stroke="#e0e7ff" stroke-width="1.3"/><circle cx="12" cy="12" r="2.4" fill="#38bdf8" stroke="#fff" stroke-width="1"/>'],
+    solar_sail:      ['Солнечный парус','Парус','Парус','#f0a51a',0xf0a51a,'<polygon points="12,2 22,12 12,22 2,12" fill="#f5b31a" stroke="#1a1917" stroke-width="1.7" stroke-linejoin="round"/><polygon points="12,2 22,12 12,12" fill="#fde047"/><polygon points="2,12 12,12 12,22" fill="#d97706"/><path d="M12,2V22M2,12H22" stroke="#1a1917" stroke-width="1.4"/><circle cx="12" cy="12" r="2" fill="#fff"/>'],
+    sphere_node:     ['Узел Сферы','Узел','Узел','#22b8cf',0x22b8cf,'<circle cx="12" cy="12" r="9" stroke="#1a1917" stroke-width="1.8" fill="#0e7490" fill-opacity=".22"/><path d="M12,2v20M2,12h20M5,5l14,14M19,5L5,19" stroke="#1a1917" stroke-width="1.3"/><polygon points="12,6 17,12 12,18 7,12" fill="#22d3ee" stroke="#1a1917" stroke-width="1.6"/><circle cx="12" cy="12" r="2.2" fill="#fef08a"/>']
+  };
+  const ITEMS = {};
+  for (const [id, [name, short, tag, color, hex, svg]] of Object.entries(RAW_ITEMS)) {
+    ITEMS[id] = { id, name, short, tag, color, hex, svg };
+  }
+  const itemIcon = (id, sz = 16) => `<span class="item-ico" style="width:${sz}px;height:${sz}px" title="${ITEMS[id]?.name||''}"><svg viewBox="0 0 24 24" fill="none">${ITEMS[id]?.svg||''}</svg></span>`;
+
+  const UI_SVG_PATHS = {
+    inspect:'<path d="M5 3l14 9-6.5 1.5L9 20 5 3z"/>',
+    belt:'<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M8 9l3 3-3 3M14 9l3 3-3 3"/>',
+    bridge:'<path d="M2 12h20M12 2v20"/><rect x="8" y="8" width="8" height="8" rx="1" fill="currentColor" fill-opacity=".2"/>',
+    splitter:'<path d="M3 12h8l6-6M11 12l6 6M14 6h3v3M14 18h3v-3"/>',
+    storage:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/>',
+    miner:'<path d="M12 2v14M7 10l5 6 5-6M4 21h16"/>',
+    smelter:'<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 6V3h8v3M9 14h6"/>',
+    assembler:'<circle cx="12" cy="12" r="4"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
+    solar_panel:'<polygon points="3,17 8,6 21,6 16,17"/><path d="M12 17v4M8 21h8"/>',
+    generator:'<polygon points="13,2 4,14 12,14 11,22 20,10 12,10"/>',
+    lab:'<path d="M9 3h6M10 3v6l-5 10h14l-5-10V3"/>',
+    railgun:'<path d="M4 20L19 5M13 5h6v6M4 20h10"/>',
+    receiver:'<circle cx="12" cy="11" r="3"/><path d="M6 6a8 8 0 000 10M18 6a8 8 0 010 10M12 14v7"/>',
+    beacon:'<polygon points="12,2 21,12 12,22 3,12"/><circle cx="12" cy="12" r="2"/>',
+    drone_tower:'<ellipse cx="12" cy="11" rx="9" ry="4"/><path d="M7 15l-2 4M17 15l2 4M12 7V3"/>',
+    demolish:'<path d="M4 4l16 16M20 4L4 20"/>'
+  };
+  const uiIcon = id => `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">${UI_SVG_PATHS[id]||''}</svg>`;
+
+  const SMELT_MAP = { iron_ore:'iron_ingot', copper_ore:'copper_ingot', silicon_ore:'silicon_crystal', titanium_ore:'titanium_ingot' };
+  const RECIPES = {
+    frame:        { id:'frame', out:'frame', time:1.4, in:{ iron_ingot:2 } },
+    circuit:      { id:'circuit', out:'circuit', time:1.6, in:{ iron_ingot:1, copper_ingot:2 } },
+    solar_cell:   { id:'solar_cell', out:'solar_cell', time:1.9, in:{ silicon_crystal:2, copper_ingot:1 } },
+    science_cube: { id:'science_cube', out:'science_cube', time:2.2, in:{ circuit:1, frame:1 } },
+    solar_sail:   { id:'solar_sail', out:'solar_sail', time:2.5, in:{ solar_cell:1, circuit:1 } },
+    sphere_node:  { id:'sphere_node', out:'sphere_node', time:3.4, in:{ titanium_ingot:2, circuit:2, frame:1 } }
+  };
+
+  const BUILDINGS = {
+    belt:        { id:'belt', cat:'log', catName:'Логистика', name:'Конвейер', shortName:'Лента', key:'1', cost:{iron_ingot:1}, power:0, rotatable:true, flow:'Перевозит грузы по стрелке', desc:'Зажмите ЛКМ и тяните: повороты и мосты при пересечении создаются автоматически.' },
+    bridge:      { id:'bridge', cat:'log', catName:'Логистика', name:'Мост лент', shortName:'Мост', key:'2', cost:{iron_ingot:3}, power:0, rotatable:false, flow:'Пересечение лент без смешивания', desc:'Позволяет пересекать два конвейера крест-накрест на разных уровнях.' },
+    splitter:    { id:'splitter', cat:'log', catName:'Логистика', name:'Разветвитель', shortName:'Делитель', key:'3', cost:{iron_ingot:4,copper_ingot:2}, power:0, rotatable:true, flow:'1 вход ➔ 3 равных выхода', desc:'По очереди распределяет поступающие ресурсы на три стороны.' },
+    storage:     { id:'storage', cat:'log', catName:'Логистика', name:'Склад-силос', shortName:'Склад', key:'4', cost:{iron_ingot:8,frame:2}, power:0, rotatable:true, flow:'Буфер до 200 ед. ресурса', desc:'Хранит запас одного ресурса и выдаёт его дальше по стрелке.' },
+    miner:       { id:'miner', cat:'prod', catName:'Добыча', name:'Бур', shortName:'Бур', key:'5', cost:{iron_ingot:6,copper_ingot:2}, power:4, rotatable:true, flow:'Выбранный ресурс ➔ Бесконечная добыча', desc:'Ставится в любом месте! Сам бурит выбранную руду (Железо, Медь, Уголь, Кремний, Титан).' },
+    smelter:     { id:'smelter', cat:'prod', catName:'Производство', name:'Плавильня', shortName:'Плавильня', key:'6', cost:{iron_ingot:8}, power:6, rotatable:true, flow:'Любая руда ➔ Слитки / Кремний', desc:'Автоматически распознаёт любую руду на входе и переплавляет её в слитки.' },
+    assembler:   { id:'assembler', cat:'prod', catName:'Производство', name:'Сборщик', shortName:'Сборщик', key:'7', cost:{iron_ingot:10,copper_ingot:6}, power:10, rotatable:true, flow:'Слитки ➔ Детали, Паруса, Узлы', desc:'Создаёт сложные компоненты по выбранному рецепту. Нажмите на станок, чтобы сменить рецепт.' },
+    solar_panel: { id:'solar_panel', cat:'pwr', catName:'Энергия', name:'Солн. панель', shortName:'Солн.пан.', key:'8', cost:{iron_ingot:6,copper_ingot:6}, power:-16, rotatable:false, flow:'Свет звезды ➔ +16 МВт', desc:'Даёт стабильную энергию без топлива. Ставьте в любом свободном месте.' },
+    generator:   { id:'generator', cat:'pwr', catName:'Энергия', name:'Генератор', shortName:'Генератор', key:'9', cost:{iron_ingot:10,copper_ingot:6}, power:-50, rotatable:false, flow:'Уголь ➔ +50 МВт', desc:'Мощная электростанция. Подведите уголь конвейером или загрузите вручную.' },
+    receiver:    { id:'receiver', cat:'pwr', catName:'Энергия', name:'Лучеприёмник', shortName:'Приёмник', key:'=', cost:{frame:8,solar_cell:6,circuit:6}, power:-24, rotatable:false, flow:'Сфера Дайсона ➔ Огромная энергия', desc:'Принимает лучи от Сферы Дайсона. Чем больше слоёв Сферы, тем больше МВт/ГВт!' },
+    lab:         { id:'lab', cat:'sci', catName:'Наука', name:'Лаборатория', shortName:'Лабор.', key:'0', cost:{iron_ingot:12,circuit:4}, power:14, rotatable:false, flow:'Матрица науки ➔ +5 Науки', desc:'Изучает Матрицы науки для открытия новых технологий и ускорений.' },
+    railgun:     { id:'railgun', cat:'sci', catName:'Космос', name:'Рельсотрон', shortName:'Рельсотр.', key:'-', cost:{frame:10,circuit:8,copper_ingot:10}, power:26, rotatable:false, flow:'Паруса / Узлы ➔ Запуск в Сферу!', desc:'Выстреливает Солнечные паруса и Узлы на орбиту, бесконечно наращивая Сферу Дайсона!' },
+    beacon:      { id:'beacon', cat:'sci', catName:'Усиление', name:'Маяк +60%', shortName:'Маяк', key:'b', cost:{frame:8,circuit:10,silicon_crystal:6}, power:20, rotatable:false, techReq:'overclock_beacons', flow:'Аура 5×5 ➔ +60% скорости станков', desc:'Ускоряет буры, плавильни, сборщики, лаборатории и рельсотроны в квадрате 5×5.' },
+    drone_tower: { id:'drone_tower', cat:'log', catName:'Логистика', name:'Дрон-Башня', shortName:'Дроны', key:'n', cost:{frame:10,circuit:10,titanium_ingot:4}, power:16, rotatable:false, techReq:'drones', flow:'Отправка ➔ Воздушный дрон ➔ Приём', desc:'Перевозит выбранный ресурс по воздуху между башнями «Отдавать» и «Принимать».' }
+  };
+  const BUILDING_ORDER = Object.keys(BUILDINGS);
+
+  const TECHS = [
+    { id:'fast_belts', name:'Скоростные конвейеры Mk.II', cost:20, desc:'Ускоряет конвейеры, мосты и разветвители на +70%.' },
+    { id:'deep_drilling', name:'Плазменное бурение', cost:35, desc:'Ускоряет Буры и Плавильни на +60%.' },
+    { id:'overclock_beacons', name:'Маяки Разгона', cost:45, desc:'Открывает Маяк Разгона (аура 5×5, +60% скорости).' },
+    { id:'drones', name:'Воздушная логистика дронов', cost:55, desc:'Открывает Дрон-Башню для доставки грузов по воздуху.' },
+    { id:'quantum_assembly', name:'Квантовая сборка', cost:70, desc:'Ускоряет Сборщики и Лаборатории на +70%.' },
+    { id:'superconductors', name:'Сверхпроводники', cost:85, desc:'Увеличивает мощность панелей, генераторов и приёмников на +80%.' },
+    { id:'orbital_ballistics', name:'Орбитальная баллистика', cost:110, desc:'Рельсотроны стреляют в 2× быстрее, Сфера даёт +50% мощности!' }
+  ];
+
+  // Compact ASCII Preset Factory Blueprints
+  const BP_SYM = {
+    '>':{type:'belt',dir:0}, v:{type:'belt',dir:1}, '<':{type:'belt',dir:2}, '^':{type:'belt',dir:3},
+    X:{type:'bridge'}, Y:{type:'splitter'}, U:{type:'storage'}, S:{type:'smelter'}, P:{type:'solar_panel'},
+    G:{type:'generator'}, R:{type:'receiver'}, L:{type:'lab'}, K:{type:'railgun'}, B:{type:'beacon'},
+    1:{type:'miner',oreHint:'iron_ore'}, 2:{type:'miner',oreHint:'copper_ore'}, 3:{type:'miner',oreHint:'coal'},
+    4:{type:'miner',oreHint:'silicon_ore'}, 5:{type:'miner',oreHint:'titanium_ore'},
+    F:{type:'assembler',recipe:'frame'}, f:{type:'assembler',dir:1,recipe:'frame'}, C:{type:'assembler',recipe:'circuit'},
+    E:{type:'assembler',recipe:'solar_cell'}, M:{type:'assembler',recipe:'science_cube'},
+    A:{type:'assembler',recipe:'solar_sail'}, N:{type:'assembler',recipe:'sphere_node'},
+    i:{type:'drone_tower',droneMode:'demand',droneItem:'iron_ingot'}, c:{type:'drone_tower',droneMode:'demand',droneItem:'copper_ingot'},
+    s:{type:'drone_tower',droneMode:'demand',droneItem:'silicon_crystal'}, t:{type:'drone_tower',droneMode:'demand',droneItem:'titanium_ingot'}
+  };
+  const parseBP = (id, name, rows) => {
+    const tiles = [];
+    rows.forEach((row, dy) => [...row].forEach((ch, dx) => {
+      if (BP_SYM[ch]) tiles.push({ dx, dy, dir: 0, ...BP_SYM[ch] });
+    }));
+    return { id, name, tiles };
+  };
+  const SAIL_ROWS = ['4S>E>vKRP','2S>^BAYKP','2S>C>^RRP','1S>^PPPPP'];
+  const NODE_ROWS = ['1S>F>vRPP','5S>vBvKRP','5S>>>NYKP','2S>C>^RRP','1S>^PPPPP'];
+  const PRESET_BLUEPRINTS = [
+    parseBP('bp_mega', 'Мега-комплекс Сферы (Паруса + Узлы + 4 Рельсотрона)', [...SAIL_ROWS, ...NODE_ROWS]),
+    parseBP('bp_sails', 'Завод Солнечных Парусов + 2 Рельсотрона (9×4)', SAIL_ROWS),
+    parseBP('bp_nodes', 'Завод Узлов Сферы + 2 Рельсотрона (9×5)', NODE_ROWS),
+    parseBP('bp_drone_port', 'Дрон-Космодром (доставка по воздуху, 7×5)', ['sE>>>vR','PcB>>AK','iC>YBtR','fPP>>NK','>>>>>^R']),
+    parseBP('bp_science', 'Научный комплекс (3 Лаборатории, 8×4)', ['1S>F>vLP','1S>vPMYL','2S>C>^LP','2S>^PPPP']),
+    parseBP('bp_smelt', 'Двойная плавильная линия со Складом (6×3)', ['1>S>>v','.P.P>U','1>S>>^'])
+  ];
+  let customBlueprints = [];
+  const loadCustomBPs = () => { try { customBlueprints = JSON.parse(localStorage.getItem(CUSTOM_BP_KEY) || '[]') || []; } catch (e) {} };
+  const saveCustomBPs = () => { try { localStorage.setItem(CUSTOM_BP_KEY, JSON.stringify(customBlueprints)); } catch (e) {} };
+
+  // =========================================================================
+  // 2. INFINITE DYSON SPHERE SCALING MATH & MISSIONS
+  // =========================================================================
+  const SHELL_STYLES = [
+    { name:'Золотой геодезический каркас', cage:0xf4b942, panel:0x2a9d8f, ring:0xf59e0b, sail:0xfde047, geo:'ico' },
+    { name:'Плазменная сфера коллекторов', cage:0x38bdf8, panel:0x0284c7, ring:0x7dd3fc, sail:0x67e8f9, geo:'oct' },
+    { name:'Солнечная кузница Титана',     cage:0xf97316, panel:0xc2410c, ring:0xfdba74, sail:0xfb923c, geo:'dod' },
+    { name:'Квантовая изумрудная сетка',   cage:0x34d399, panel:0x059669, ring:0x6ee7b7, sail:0xa7f3d0, geo:'ico' },
+    { name:'Гипер-контур Сингулярности',   cage:0xc084fc, panel:0x7e22ce, ring:0xe879f9, sail:0xf0abfc, geo:'dod' },
+    { name:'Сияющая оболочка Гелиоса',     cage:0xfef08a, panel:0xeab308, ring:0xffffff, sail:0xfef9c3, geo:'oct' }
+  ];
+  const getLayerReq = n => ({ nodes: Math.round(20 * Math.pow(1.22, n - 1)), sails: Math.round(40 * Math.pow(1.25, n - 1)) });
+  const getLayerRadius = n => 2.45 + (n - 1) * 0.92;
+
+  function getSphereProgress(s = state) {
+    if (!s?.sphere) return { completedLayers:0, activeLayer:1, remSails:0, remNodes:0, reqSails:40, reqNodes:20, layerPct:0, outerRadius:2.45, factoryBonusPct:0, powerMult:1 };
+    let remSails = s.sphere.sails || 0, remNodes = s.sphere.nodes || 0, completedLayers = 0;
+    while (completedLayers < 999) {
+      const req = getLayerReq(completedLayers + 1);
+      if (remNodes >= req.nodes && remSails >= req.sails) { remNodes -= req.nodes; remSails -= req.sails; completedLayers++; } else break;
+    }
+    const activeLayer = completedLayers + 1, req = getLayerReq(activeLayer);
+    const layerPct = Math.min(99.9, Math.min(1, remSails / req.sails) * 35 + Math.min(1, remNodes / req.nodes) * 65);
+    return { completedLayers, activeLayer, remSails, remNodes, reqSails: req.sails, reqNodes: req.nodes, layerPct, outerRadius: getLayerRadius(activeLayer), factoryBonusPct: completedLayers * 25, powerMult: Math.pow(2.15, completedLayers) };
+  }
+  function getSphereMW(s = state) {
+    if (!s?.sphere) return 0;
+    const sp = getSphereProgress(s);
+    return Math.round((s.sphere.sails * 5 + s.sphere.nodes * 35) * (s.techs.orbital_ballistics ? 1.5 : 1) * sp.powerMult);
+  }
+  const fmtPower = mw => !isFinite(mw) ? '∞ МВт' : Math.abs(mw) >= 1e12 ? `${(mw/1e12).toFixed(2)} ЭВт` : Math.abs(mw) >= 1e9 ? `${(mw/1e9).toFixed(2)} ПВт` : Math.abs(mw) >= 1e6 ? `${(mw/1e6).toFixed(2)} ТВт` : Math.abs(mw) >= 1e3 ? `${(mw/1e3).toFixed(1)} ГВт` : `${Math.round(mw)} МВт`;
+  const fmtNum = n => n >= 1e6 ? (n/1e6).toFixed(1)+'M' : n >= 1e4 ? (n/1e3).toFixed(1)+'K' : String(Math.floor(n));
+
+  const MISSIONS = [
+    { phase:'1', title:'Запуск первой линии', desc:'Поставьте Бур в любом месте (выберите Железную руду), проведите конвейер в Плавильню и соберите 15 слитков Железа.',
+      checks:[{ label:'Построить Бур', fn:s=>countB('miner')>=1 },{ label:'Построить Плавильню', fn:s=>countB('smelter')>=1 },{ label:'Выплавить 15 Железа', fn:s=>(s.stats.produced.iron_ingot||0)>=15, p:s=>`${Math.min(15,s.stats.produced.iron_ingot||0)}/15` }],
+      reward:{ iron_ingot:35, copper_ingot:25 } },
+    { phase:'2', title:'Электроника и Энергия', desc:'Соберите 12 Микросхем в Сборщике и добавьте Солнечные панели или Угольный генератор.',
+      checks:[{ label:'Построить Сборщик', fn:s=>countB('assembler')>=1 },{ label:'2 Солн. панели или Генератор', fn:s=>countB('solar_panel')>=2||countB('generator')>=1 },{ label:'Собрать 12 Микросхем', fn:s=>(s.stats.produced.circuit||0)>=12, p:s=>`${Math.min(12,s.stats.produced.circuit||0)}/12` }],
+      reward:{ iron_ingot:40, circuit:16, frame:14 } },
+    { phase:'3', title:'Научный прорыв', desc:'Производите Матрицы науки, подайте в Лабораторию и изучите 1 технологию [T].',
+      checks:[{ label:'Построить Лабораторию', fn:s=>countB('lab')>=1 },{ label:'Создать 10 Матриц науки', fn:s=>(s.stats.produced.science_cube||0)>=10, p:s=>`${Math.min(10,s.stats.produced.science_cube||0)}/10` },{ label:'Изучить 1 технологию', fn:s=>Object.keys(s.techs).length>=1 }],
+      reward:{ silicon_crystal:30, solar_cell:12, frame:16 } },
+    { phase:'4', title:'Запуск на орбиту', desc:'Постройте Рельсотрон и запустите 15 Солнечных парусов! Совет: возьмите готовый завод в Чертежах 2D [P].',
+      checks:[{ label:'Построить Рельсотрон', fn:s=>countB('railgun')>=1 },{ label:'Запустить 15 Парусов', fn:s=>s.sphere.sails>=15, p:s=>`${Math.min(15,s.sphere.sails)}/15` },{ label:'Построить Лучеприёмник', fn:s=>countB('receiver')>=1 }],
+      reward:{ titanium_ingot:40, circuit:25, frame:20 } },
+    { phase:'5', title:'Первый слой Сферы Дайсона', desc:'Завершите Слой 1 вокруг звезды Гелиос (откройте Сфера 3D [V]) — дальше Сфера будет расти бесконечно!',
+      checks:[{ label:'Запустить 40 Парусов', fn:s=>s.sphere.sails>=40, p:s=>`${Math.min(40,s.sphere.sails)}/40` },{ label:'Запустить 20 Узлов Сферы', fn:s=>s.sphere.nodes>=20, p:s=>`${Math.min(20,s.sphere.nodes)}/20` }],
+      reward:{ titanium_ingot:100, frame:50, circuit:50 } }
+  ];
+
+  // =========================================================================
+  // 3. PROCEDURAL WEB AUDIO SYNTHESIZER
+  // =========================================================================
+  const sfx = {
+    ctx: null, on: true,
+    init() { try { if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) this.ctx = new AC(); } if (this.ctx?.state === 'suspended') this.ctx.resume().catch(()=>{}); } catch(e){} },
+    tone(f, type, dur, vol = 0.055, f2 = null) {
+      if (!this.on) return; this.init(); if (!this.ctx) return;
+      try {
+        const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+        o.connect(g); g.connect(this.ctx.destination); o.start(t); o.stop(t + dur);
+      } catch(e){}
+    },
+    build() { this.tone(310,'triangle',.06,.065,540); },
+    click() { this.tone(580,'sine',.035,.035,720); },
+    del()   { this.tone(210,'sawtooth',.07,.045,85); },
+    err()   { this.tone(140,'square',.1,.04,100); },
+    rail()  { this.tone(130,'sawtooth',.3,.07,38); setTimeout(()=>this.tone(760,'sine',.22,.04,1600),30); },
+    ok()    { this.tone(440,'sine',.12,.065); setTimeout(()=>this.tone(660,'sine',.18,.065),90); },
+    layer() { this.tone(330,'triangle',.2,.07); setTimeout(()=>this.tone(495,'triangle',.22,.07),110); setTimeout(()=>this.tone(660,'sine',.35,.08),220); }
+  };
+
+  // =========================================================================
+  // 4. GAME STATE & FAST ACTIVE-LIST SIMULATION (O(N_BUILDINGS))
+  // =========================================================================
+  let state = null, activeBuildings = [], gameSpeed = 1, copiedRecipe = 'circuit', selectedMinerOre = 'iron_ore';
+  let undoStack = [], selectedTool = null, hoveredDockTool = null, selectedDir = 0;
+  let activeBlueprint = null, bpRotation = 0, inspectedTile = null, adminMode = false;
+  const adminOpts = { freeBuild: true, infPower: true };
+  let drones = [], lastNotifiedLayer = 0;
+
+  function makeBuilding(type, x, y, dir = 0) {
+    return {
+      type, x, y, dir, progress:0, item:null, itemPos:0, fromDir:(dir+2)%4, inputs:{}, outItem:null,
+      recipe: type==='assembler' ? copiedRecipe : null, minerOre: type==='miner' ? selectedMinerOre : null,
+      splitToggle:0, fuel:0, itemH:null, itemHPos:0, dirH:0, itemV:null, itemVPos:0, dirV:1,
+      storeItem:null, storeQty:0, droneMode:'supply', droneItem:'iron_ingot', droneStock:0, droneTimer:0, boosted:false
+    };
+  }
+
+  function rebuildActiveList() {
+    activeBuildings = [];
+    if (!state) return;
+    for (let y = 0; y < MAP_SIZE; y++) for (let x = 0; x < MAP_SIZE; x++) {
+      const b = state.buildings[y][x];
+      if (b && b.type !== 'hub' && b.type !== 'hub_part') activeBuildings.push(b);
+    }
+  }
+
+  function setTile(x, y, b) {
+    const prev = state.buildings[y][x];
+    if (prev && prev.type !== 'hub' && prev.type !== 'hub_part') {
+      const i = activeBuildings.indexOf(prev);
+      if (i !== -1) activeBuildings.splice(i, 1);
+    }
+    state.buildings[y][x] = b;
+    if (b && b.type !== 'hub' && b.type !== 'hub_part') activeBuildings.push(b);
+  }
+
+  function makeEmptyGrid() {
+    const buildings = Array.from({ length: MAP_SIZE }, () => Array(MAP_SIZE).fill(null));
+    buildings[HUB_Y][HUB_X] = { type:'hub', x:HUB_X, y:HUB_Y, dir:0 };
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++)
+      if (dx || dy) buildings[HUB_Y + dy][HUB_X + dx] = { type:'hub_part', rootX:HUB_X, rootY:HUB_Y };
+    return buildings;
+  }
+
+  function createInitialState(quickStart = false) {
+    const inv = {}; for (const k of Object.keys(ITEMS)) inv[k] = 0;
+    Object.assign(inv, { coal:12, iron_ingot:60, copper_ingot:40, frame:10, circuit:10 });
+    const s = { paused:false, missionIndex:0, science:0, techs:{}, sphere:{ sails:0, nodes:0 }, inventory:inv, power:{ produced:60, consumed:0, ratio:1 }, stats:{ produced:{}, playTime:0 }, buildings:makeEmptyGrid() };
+    if (quickStart) {
+      const mx = HUB_X - 6, my = HUB_Y, m = makeBuilding('miner', mx, my, 0); m.minerOre = 'iron_ore';
+      s.buildings[my][mx] = m;
+      s.buildings[my][mx+1] = makeBuilding('belt', mx+1, my, 0);
+      s.buildings[my][mx+2] = makeBuilding('smelter', mx+2, my, 0);
+      s.buildings[my][mx+3] = makeBuilding('belt', mx+3, my, 0);
+      s.buildings[my][mx+4] = makeBuilding('belt', mx+4, my, 0);
+      s.buildings[HUB_Y-2][HUB_X] = makeBuilding('solar_panel', HUB_X, HUB_Y-2, 0);
+    }
+    return s;
+  }
+
+  const getBuildingAt = (x, y) => {
+    if (!state || x < 0 || y < 0 || x >= MAP_SIZE || y >= MAP_SIZE) return null;
+    const b = state.buildings[y][x];
+    return !b ? null : b.type === 'hub_part' ? state.buildings[b.rootY][b.rootX] : b;
+  };
+  const countB = type => activeBuildings.reduce((c, b) => c + (b.type === type ? 1 : 0), 0);
+  const canAfford = cost => !state || !cost || (adminMode && adminOpts.freeBuild) || Object.entries(cost).every(([k,v]) => (state.inventory[k]||0) >= v);
+  const payCost = cost => { if (state && cost && !(adminMode && adminOpts.freeBuild)) for (const [k,v] of Object.entries(cost)) state.inventory[k] -= v; };
+  const refundCost = cost => { if (state && cost) for (const [k,v] of Object.entries(cost)) state.inventory[k] = (state.inventory[k]||0) + v; };
+
+  function canAccept(tx, ty, itemId, inDir) {
+    if (tx < 0 || ty < 0 || tx >= MAP_SIZE || ty >= MAP_SIZE) return false;
+    const raw = state.buildings[ty][tx]; if (!raw) return false;
+    const t = raw.type;
+    if (t === 'hub' || t === 'hub_part') return true;
+    if (t === 'belt' || t === 'splitter') return !raw.item;
+    if (t === 'bridge') return (inDir % 2 === 0) ? !raw.itemH : !raw.itemV;
+    if (t === 'storage') return (!raw.storeItem || raw.storeItem === itemId) && raw.storeQty < 200;
+    if (t === 'smelter') return Boolean(SMELT_MAP[itemId]) && (raw.inputs[itemId]||0) < 5;
+    if (t === 'assembler') { const r = RECIPES[raw.recipe]; return Boolean(r?.in[itemId]) && (raw.inputs[itemId]||0) < r.in[itemId] * 4; }
+    if (t === 'generator') return itemId === 'coal' && (raw.inputs.coal||0) < 8;
+    if (t === 'lab') return itemId === 'science_cube' && (raw.inputs.science_cube||0) < 8;
+    if (t === 'railgun') return (itemId === 'solar_sail' || itemId === 'sphere_node') && ((raw.inputs.solar_sail||0) + (raw.inputs.sphere_node||0)) < 5;
+    if (t === 'drone_tower') return raw.droneMode === 'supply' && raw.droneItem === itemId && raw.droneStock < 60;
+    return false;
+  }
+
+  function deliver(tx, ty, itemId, inDir) {
+    const raw = state.buildings[ty][tx]; if (!raw) return false;
+    const t = raw.type;
+    if (t === 'hub' || t === 'hub_part') { state.inventory[itemId] = (state.inventory[itemId]||0) + 1; return true; }
+    if (t === 'belt') { raw.item = itemId; raw.itemPos = 0; raw.fromDir = (inDir + 2) % 4; return true; }
+    if (t === 'splitter') { raw.item = itemId; raw.itemPos = 0; return true; }
+    if (t === 'bridge') { if (inDir % 2 === 0) { raw.itemH = itemId; raw.itemHPos = 0; raw.dirH = inDir; } else { raw.itemV = itemId; raw.itemVPos = 0; raw.dirV = inDir; } return true; }
+    if (t === 'storage') { raw.storeItem = itemId; raw.storeQty++; return true; }
+    if (t === 'drone_tower') { raw.droneStock++; return true; }
+    raw.inputs[itemId] = (raw.inputs[itemId]||0) + 1; return true;
+  }
+
+  function tryOut(b, itemId, prefDir = null) {
+    const dirs = prefDir !== null ? [prefDir] : [b.dir, (b.dir+1)%4, (b.dir+3)%4, (b.dir+2)%4];
+    for (const d of dirs) {
+      const nx = b.x + DIRS[d].dx, ny = b.y + DIRS[d].dy;
+      if (canAccept(nx, ny, itemId, d)) return deliver(nx, ny, itemId, d);
+    }
+    return false;
+  }
+
+  function stepSim(dt) {
+    if (!state || state.paused) return;
+    state.stats.playTime += dt;
+
+    const sp = getSphereProgress(state);
+    if (sp.completedLayers > lastNotifiedLayer) {
+      lastNotifiedLayer = sp.completedLayers; sfx.layer();
+      showToast(`СЛОЙ ${sp.completedLayers} СФЕРЫ ДАЙСОНА ЗАВЕРШЁН! Скорость базы +${sp.factoryBonusPct}% · Начат Слой ${sp.activeLayer}`, true);
+    }
+
+    let prod = 60 + (adminMode && adminOpts.infPower ? 99999 : 0), cons = 0;
+    const pMult = state.techs.superconductors ? 1.8 : 1, sMW = getSphereMW(state);
+    const beacons = [], supTowers = [], demTowers = [];
+
+    // Pass 1: Power & Logistics networks (iterates ONLY existing buildings!)
+    for (let i = 0; i < activeBuildings.length; i++) {
+      const b = activeBuildings[i];
+      b.boosted = false;
+      const def = BUILDINGS[b.type];
+      if (b.type === 'solar_panel') prod += Math.round(16 * pMult);
+      else if (b.type === 'generator') { if (b.fuel > 0 || (b.inputs.coal||0) > 0) prod += Math.round(50 * pMult); }
+      else if (b.type === 'receiver') prod += Math.round((24 + sMW * 0.45) * pMult);
+      else if (def.power > 0) cons += def.power;
+      if (b.type === 'beacon') beacons.push(b);
+      else if (b.type === 'drone_tower') {
+        if (b.droneMode === 'supply' && b.droneStock >= 1) supTowers.push(b);
+        else if (b.droneMode === 'demand' && b.droneStock < 55) demTowers.push(b);
+      }
+    }
+
+    const ratio = cons <= 0 ? 1 : Math.min(1, prod / cons);
+    state.power = { produced: prod, consumed: cons, ratio };
+
+    if (ratio >= 0.5) {
+      for (const bc of beacons)
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+          const nb = state.buildings[bc.y + dy]?.[bc.x + dx];
+          if (nb && nb.type !== 'hub' && nb.type !== 'hub_part') nb.boosted = true;
+        }
+    }
+
+    const baseDt = dt * (0.25 + 0.75 * ratio) * (1 + sp.completedLayers * 0.25);
+    const beltSpd = dt * (state.techs.fast_belts ? 2.8 : 1.65) * Math.min(4, 1 + sp.completedLayers * 0.12);
+    const drillMult = state.techs.deep_drilling ? 1.6 : 1, asmMult = state.techs.quantum_assembly ? 1.7 : 1;
+
+    // Pass 2: Production & Transport (iterates ONLY existing buildings!)
+    for (let i = 0; i < activeBuildings.length; i++) {
+      const b = activeBuildings[i], eDt = b.boosted ? baseDt * 1.6 : baseDt, t = b.type;
+
+      if (t === 'belt' && b.item) {
+        if ((b.itemPos = Math.min(1, b.itemPos + beltSpd)) >= 1) {
+          const nx = b.x + DIRS[b.dir].dx, ny = b.y + DIRS[b.dir].dy;
+          if (canAccept(nx, ny, b.item, b.dir)) { deliver(nx, ny, b.item, b.dir); b.item = null; b.itemPos = 0; }
+        }
+      } else if (t === 'bridge') {
+        if (b.itemH && (b.itemHPos = Math.min(1, b.itemHPos + beltSpd * 1.15)) >= 1) {
+          const nx = b.x + DIRS[b.dirH].dx, ny = b.y + DIRS[b.dirH].dy;
+          if (canAccept(nx, ny, b.itemH, b.dirH)) { deliver(nx, ny, b.itemH, b.dirH); b.itemH = null; b.itemHPos = 0; }
+        }
+        if (b.itemV && (b.itemVPos = Math.min(1, b.itemVPos + beltSpd * 1.15)) >= 1) {
+          const nx = b.x + DIRS[b.dirV].dx, ny = b.y + DIRS[b.dirV].dy;
+          if (canAccept(nx, ny, b.itemV, b.dirV)) { deliver(nx, ny, b.itemV, b.dirV); b.itemV = null; b.itemVPos = 0; }
+        }
+      } else if (t === 'splitter' && b.item && (b.itemPos = Math.min(1, b.itemPos + beltSpd * 1.3)) >= 1) {
+        const outs = [b.dir, (b.dir+1)%4, (b.dir+3)%4];
+        for (let j = 0; j < 3; j++) {
+          const idx = (b.splitToggle + j) % 3, d = outs[idx], nx = b.x + DIRS[d].dx, ny = b.y + DIRS[d].dy;
+          if (canAccept(nx, ny, b.item, d)) { deliver(nx, ny, b.item, d); b.item = null; b.itemPos = 0; b.splitToggle = (idx+1)%3; break; }
+        }
+      } else if (t === 'storage' && b.storeItem && b.storeQty > 0) {
+        if ((b.progress += beltSpd) >= 1 && tryOut(b, b.storeItem, b.dir)) { b.storeQty--; b.progress = 0; if (b.storeQty <= 0) b.storeItem = null; }
+      } else if (t === 'miner') {
+        const ore = b.minerOre || 'iron_ore';
+        if (b.outItem) { if (tryOut(b, b.outItem, b.dir)) b.outItem = null; }
+        else if ((b.progress += eDt * 0.85 * drillMult) >= 1) {
+          b.progress = 0; state.stats.produced[ore] = (state.stats.produced[ore]||0) + 1;
+          if (!tryOut(b, ore, b.dir)) b.outItem = ore;
+        }
+      } else if (t === 'smelter') {
+        if (b.outItem) { if (tryOut(b, b.outItem, b.dir)) b.outItem = null; }
+        else {
+          const k = Object.keys(SMELT_MAP).find(o => (b.inputs[o]||0) > 0);
+          if (k && (b.progress += eDt * 0.78 * drillMult) >= 1) {
+            b.progress = 0; b.inputs[k]--; const out = SMELT_MAP[k];
+            state.stats.produced[out] = (state.stats.produced[out]||0) + 1;
+            if (!tryOut(b, out, b.dir)) b.outItem = out;
+          }
+        }
+      } else if (t === 'assembler') {
+        const rec = RECIPES[b.recipe];
+        if (rec) {
+          if (b.outItem) { if (tryOut(b, b.outItem, b.dir)) b.outItem = null; }
+          else if (Object.entries(rec.in).every(([k,q]) => (b.inputs[k]||0) >= q) && (b.progress += (eDt * asmMult) / rec.time) >= 1) {
+            b.progress = 0; for (const [k,q] of Object.entries(rec.in)) b.inputs[k] -= q;
+            state.stats.produced[rec.out] = (state.stats.produced[rec.out]||0) + 1;
+            if (!tryOut(b, rec.out, b.dir)) b.outItem = rec.out;
+          }
+        }
+      } else if (t === 'generator') {
+        if (b.fuel <= 0 && (b.inputs.coal||0) > 0) { b.inputs.coal--; b.fuel = 8.5; }
+        if (b.fuel > 0) b.fuel = Math.max(0, b.fuel - dt);
+      } else if (t === 'lab' && (b.inputs.science_cube||0) > 0) {
+        if ((b.progress += eDt * 0.55 * asmMult) >= 1) { b.progress = 0; b.inputs.science_cube--; state.science += 5; }
+      } else if (t === 'railgun') {
+        const pl = (b.inputs.sphere_node||0) > 0 ? 'sphere_node' : (b.inputs.solar_sail||0) > 0 ? 'solar_sail' : null;
+        if (pl && (b.progress += eDt * 0.42 * (state.techs.orbital_ballistics ? 2 : 1)) >= 1) {
+          b.progress = 0; b.inputs[pl]--;
+          if (pl === 'sphere_node') state.sphere.nodes++; else state.sphere.sails++;
+          main3D.fireBolt(b.x, b.y, pl === 'sphere_node'); orbit3D.queueArc(pl === 'sphere_node'); sfx.rail();
+        }
+      } else if (t === 'drone_tower') {
+        if (b.droneMode === 'demand' && b.droneStock > 0 && (b.progress += beltSpd * 1.4) >= 1 && tryOut(b, b.droneItem, null)) { b.droneStock--; b.progress = 0; }
+        if (b.droneTimer > 0) b.droneTimer = Math.max(0, b.droneTimer - eDt);
+      }
+    }
+
+    // Autonomous 3D Drones
+    if (supTowers.length && demTowers.length && drones.length < 30) {
+      for (const sup of supTowers) {
+        if (sup.droneTimer > 0 || sup.droneStock < 1) continue;
+        const match = demTowers.find(d => d.droneItem === sup.droneItem && d.droneStock < 55);
+        if (match) {
+          const qty = Math.min(6, sup.droneStock); sup.droneStock -= qty; sup.droneTimer = 1.6;
+          drones.push({ x:sup.x, y:sup.y, tx:match.x, ty:match.y, item:sup.droneItem, qty, t:0, sx:sup.x, sy:sup.y });
+        }
+      }
+    }
+    for (let i = drones.length - 1; i >= 0; i--) {
+      const d = drones[i];
+      d.t += (dt * 6.5) / Math.max(1, Math.hypot(d.tx - d.sx, d.ty - d.sy));
+      if (d.t >= 1) {
+        const dest = getBuildingAt(d.tx, d.ty);
+        if (dest?.type === 'drone_tower') dest.droneStock += d.qty; else state.inventory[d.item] = (state.inventory[d.item]||0) + d.qty;
+        drones.splice(i, 1);
+      } else { d.x = d.sx + (d.tx - d.sx) * d.t; d.y = d.sy + (d.ty - d.sy) * d.t; }
+    }
+
+    // Mission Check
+    if (state.missionIndex < MISSIONS.length) {
+      const m = MISSIONS[state.missionIndex];
+      if (m.checks.every(c => c.fn(state))) {
+        for (const [k,v] of Object.entries(m.reward)) state.inventory[k] = (state.inventory[k]||0) + v;
+        state.missionIndex++; sfx.ok(); showToast(`Этап ${m.phase} выполнен! Награда доставлена на склад Хаба.`, true);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 5. STYLE 01: THREE.JS 3D NASA-PUNK ENGINE (96x96, ZERO GHOST LEAKS)
+  // =========================================================================
+  const main3D = (() => {
+    let renderer, scene, camera, raycaster, groundPlane, ghostGroup, hubBeacon;
+    let camYaw = Math.PI/4, camZoom = 1, topDownMode = false, pitchBlend = 0;
+    const camTarget = new THREE.Vector3();
+    const t2w = (tx, ty) => ({ wx: tx - HUB_X, wz: ty - HUB_Y });
+    const w2t = (wx, wz) => ({ tx: Math.round(wx + HUB_X), ty: Math.round(wz + HUB_Y) });
+
+    const std = (c, r = 0.5, m = 0.1, extra = {}) => new THREE.MeshStandardMaterial({ color:c, roughness:r, metalness:m, ...extra });
+    const bas = (c, extra = {}) => new THREE.MeshBasicMaterial({ color:c, ...extra });
+    const MAT = {
+      white:std(0xf4f1ea,.45,.06), dark:std(0x26292e,.55,.42), steel:std(0x454c56,.5,.5),
+      orange:std(0xe0521f,.38,.12), solar:std(0x1e5380,.25,.45), beltTop:std(0x2b3036,.8,0),
+      smoke:std(0xe7dfd3,1,0,{transparent:true,opacity:.65}),
+      amber:bas(0xffb703), cyan:bas(0x22b8cf), furnace:bas(0xff6b2b),
+      // Pre-allocated Ghost Materials (zero GPU memory leak on mousemove!)
+      gOk:bas(0x1c7c54,{transparent:true,opacity:.48}), gBad:bas(0xe0521f,{transparent:true,opacity:.48}),
+      gBp:bas(0x1d5d8c,{transparent:true,opacity:.45}), gCur:bas(0x191816,{transparent:true,opacity:.22}),
+      gArr:bas(0xffffff), gAura:bas(0x22b8cf,{transparent:true,opacity:.18})
+    };
+    const itemMats = {}; for (const it of Object.values(ITEMS)) itemMats[it.id] = std(it.hex, .35, .35);
+
+    const GEO = {
+      box:new THREE.BoxGeometry(1,1,1), cyl6:new THREE.CylinderGeometry(.5,.5,1,6), cyl8:new THREE.CylinderGeometry(.5,.5,1,8),
+      sph:new THREE.SphereGeometry(.5,10,10), crys:new THREE.DodecahedronGeometry(.22,0), cargo:new THREE.BoxGeometry(.24,.16,.24),
+      drone:new THREE.OctahedronGeometry(.2,0), bolt:new THREE.CylinderGeometry(.07,.07,1,6)
+    };
+    const gOre = new THREE.DodecahedronGeometry(.15,0), gIng = new THREE.BoxGeometry(.30,.10,.15), gCry = new THREE.OctahedronGeometry(.16,0);
+    const gFrm = new THREE.TorusGeometry(.13,.04,4,4); gFrm.rotateX(Math.PI/2);
+    const itemGeos = {
+      iron_ore:gOre, copper_ore:gOre, coal:gOre, silicon_ore:gCry, titanium_ore:gOre,
+      iron_ingot:gIng, copper_ingot:gIng, titanium_ingot:gIng, silicon_crystal:gCry,
+      frame:gFrm, circuit:new THREE.BoxGeometry(.24,.05,.24), solar_cell:new THREE.BoxGeometry(.26,.04,.19),
+      science_cube:new THREE.BoxGeometry(.20,.20,.20), solar_sail:new THREE.CylinderGeometry(.20,.20,.025,4), sphere_node:new THREE.IcosahedronGeometry(.16,0)
+    };
+
+    const buildingMeshes = new Map(), drillSpinners = [], labSpinners = [], smelterStacks = [], bolts = [], smokes = [], cargoPool = [], dronePool = [];
+
+    // Concise mesh part builder
+    const part = (g, geo, mat, [sx,sy,sz], [x,y,z], cast = false, rx = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.scale.set(sx, sy, sz); m.position.set(x, y, z);
+      if (rx) m.rotation.x = rx;
+      if (cast) { m.castShadow = true; m.receiveShadow = true; }
+      g.add(m); return m;
+    };
+
+    function init() {
+      renderer = new THREE.WebGLRenderer({ canvas: $('mainCanvas'), antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.setClearColor(0xcbb79e, 1);
+
+      scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xcbb79e, 95, 280);
+      camera = new THREE.OrthographicCamera(-14, 14, 14, -14, -180, 340);
+
+      scene.add(new THREE.HemisphereLight(0xfff6e5, 0x7d5840, 0.74));
+      const sun = new THREE.DirectionalLight(0xfff0d4, 1.08);
+      sun.position.set(38, 60, 28); sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.near = 2; sun.shadow.camera.far = 180;
+      Object.assign(sun.shadow.camera, { left:-52, right:52, top:52, bottom:-52 }); sun.shadow.bias = -0.0005;
+      scene.add(sun);
+
+      const plateau = new THREE.Mesh(new THREE.BoxGeometry(MAP_SIZE+1.2, 2, MAP_SIZE+1.2), std(0xba8860,.92,.03));
+      plateau.position.set(-.5, -1, -.5); plateau.receiveShadow = true; scene.add(plateau);
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(MAP_SIZE+5, 2.6, MAP_SIZE+5), std(0x8c5e41,.96,0));
+      plinth.position.set(-.5, -3.3, -.5); scene.add(plinth);
+
+      const g1 = new THREE.GridHelper(MAP_SIZE, MAP_SIZE, 0x9b704e, 0xa87c58); g1.position.set(-.5,.012,-.5); scene.add(g1);
+      const g2 = new THREE.GridHelper(MAP_SIZE, MAP_SIZE/8, 0x5c3f2b, 0x7a553b); g2.position.set(-.5,.018,-.5); scene.add(g2);
+
+      ghostGroup = new THREE.Group(); scene.add(ghostGroup);
+      raycaster = new THREE.Raycaster(); groundPlane = new THREE.Plane(new THREE.Vector3(0,1,0), 0);
+      resize(); rebuildWorldMeshes();
+    }
+
+    function buildMachineMesh(b) {
+      const g = new THREE.Group(), { wx, wz } = t2w(b.x, b.y);
+      g.position.set(wx, 0, wz); g.rotation.y = BUILDINGS[b.type]?.rotatable ? DIRS[b.dir||0].rotY : 0;
+
+      if (b.type === 'hub') {
+        part(g, GEO.cyl8, MAT.dark, [2.7,.3,2.7], [0,.15,0], true);
+        part(g, GEO.box, MAT.white, [1.75,1.05,1.75], [0,.78,0], true);
+        part(g, GEO.box, MAT.orange, [1.82,.16,1.82], [0,1,0]);
+        part(g, GEO.cyl8, MAT.dark, [.85,.42,.85], [0,1.5,0], true);
+        hubBeacon = part(g, GEO.sph, MAT.amber, [.36,.36,.36], [0,1.85,0]);
+        return g;
+      }
+      if (b.type === 'belt') {
+        part(g, GEO.box, MAT.beltTop, [.98,.1,.56], [0,.16,0], true);
+        part(g, GEO.box, MAT.steel, [.98,.14,.07], [0,.19,.28]);
+        part(g, GEO.box, MAT.steel, [.98,.14,.07], [0,.19,-.28]);
+        part(g, GEO.box, MAT.orange, [.22,.03,.28], [.15,.22,0]);
+        return g;
+      }
+      if (b.type === 'bridge') {
+        part(g, GEO.box, MAT.beltTop, [1,.1,.48], [0,.15,0]);
+        part(g, GEO.box, MAT.steel, [.48,.12,1], [0,.34,0], true);
+        part(g, GEO.box, MAT.orange, [.32,.06,.32], [0,.42,0]);
+        return g;
+      }
+
+      part(g, GEO.box, MAT.dark, [.86,.14,.86], [0,.07,0], true);
+      const t = b.type;
+      if (t === 'splitter') {
+        part(g, GEO.box, MAT.white, [.7,.36,.78], [0,.32,0], true);
+        part(g, GEO.box, MAT.orange, [.24,.08,.82], [.12,.52,0]);
+      } else if (t === 'storage') {
+        part(g, GEO.cyl8, MAT.white, [.76,.84,.76], [0,.54,0], true);
+        part(g, GEO.cyl8, MAT.orange, [.79,.12,.79], [0,.72,0]);
+      } else if (t === 'miner') {
+        const om = itemMats[b.minerOre || 'iron_ore'] || MAT.orange;
+        part(g, GEO.box, MAT.white, [.68,.5,.68], [0,.38,0], true);
+        part(g, GEO.box, om, [.74,.12,.74], [0,.67,0]);
+        g.userData.spinner = part(g, GEO.cyl6, MAT.dark, [.22,.68,.22], [0,.9,0], true);
+        part(g, GEO.crys, om, [.85,.85,.85], [0,1.28,0]);
+        part(g, GEO.box, MAT.steel, [.26,.2,.28], [.38,.24,0]);
+      } else if (t === 'smelter') {
+        part(g, GEO.box, MAT.white, [.76,.68,.76], [0,.48,0], true);
+        part(g, GEO.box, MAT.furnace, [.8,.16,.44], [0,.42,0]);
+        part(g, GEO.cyl8, MAT.dark, [.24,.52,.24], [-.18,1.02,-.18], true);
+      } else if (t === 'assembler') {
+        part(g, GEO.box, MAT.white, [.78,.52,.78], [0,.4,0], true);
+        part(g, GEO.box, itemMats[RECIPES[b.recipe]?.out || 'circuit'] || MAT.cyan, [.46,.12,.46], [0,.72,0]);
+        part(g, GEO.box, MAT.orange, [.22,.16,.34], [.38,.24,0]);
+      } else if (t === 'solar_panel') {
+        part(g, GEO.cyl6, MAT.dark, [.14,.36,.14], [0,.28,0]);
+        part(g, GEO.box, MAT.solar, [.86,.05,.68], [0,.5,0], true, .36);
+      } else if (t === 'generator') {
+        part(g, GEO.box, MAT.dark, [.74,.6,.74], [0,.42,0], true);
+        part(g, GEO.cyl8, MAT.amber, [.42,.48,.42], [0,.78,0]);
+      } else if (t === 'lab') {
+        part(g, GEO.cyl8, MAT.white, [.66,.72,.66], [0,.48,0], true);
+        g.userData.labSpin = part(g, GEO.box, MAT.cyan, [.54,.1,.54], [0,.98,0]);
+      } else if (t === 'railgun') {
+        part(g, GEO.cyl8, MAT.white, [.68,.4,.68], [0,.34,0], true);
+        part(g, GEO.box, MAT.dark, [.18,.18,1.25], [0,.75,-.22], true, .68);
+        part(g, GEO.box, MAT.orange, [.25,.25,.34], [0,.64,-.06], false, .68);
+      } else if (t === 'receiver') {
+        part(g, GEO.cyl8, MAT.white, [.8,.18,.8], [0,.45,0], true);
+        part(g, GEO.sph, MAT.amber, [.32,.32,.32], [0,.68,0]);
+      } else if (t === 'beacon') {
+        part(g, GEO.cyl6, MAT.white, [.45,1.05,.45], [0,.62,0], true);
+        part(g, GEO.sph, MAT.cyan, [.34,.34,.34], [0,1.24,0]);
+      } else if (t === 'drone_tower') {
+        part(g, GEO.cyl8, MAT.white, [.84,.28,.84], [0,.28,0], true);
+        part(g, GEO.cyl8, b.droneMode === 'supply' ? MAT.cyan : MAT.orange, [.5,.06,.5], [0,.45,0]);
+      }
+      return g;
+    }
+
+    function rebuildAnimLists() {
+      drillSpinners.length = labSpinners.length = smelterStacks.length = 0;
+      for (const [k, m] of buildingMeshes.entries()) {
+        if (m.userData.spinner) drillSpinners.push(m.userData.spinner);
+        if (m.userData.labSpin) labSpinners.push(m.userData.labSpin);
+        const [tx, ty] = k.split(',').map(Number);
+        if (state.buildings[ty]?.[tx]?.type === 'smelter') {
+          const { wx, wz } = t2w(tx, ty); smelterStacks.push({ x: wx-.16, z: wz-.16, timer: Math.random() });
+        }
+      }
+    }
+
+    function syncTileMesh(tx, ty) {
+      if (!scene || !state) return;
+      const k = `${tx},${ty}`;
+      if (buildingMeshes.has(k)) { scene.remove(buildingMeshes.get(k)); buildingMeshes.delete(k); }
+      const b = state.buildings[ty]?.[tx];
+      if (b && b.type !== 'hub_part') { const m = buildMachineMesh(b); scene.add(m); buildingMeshes.set(k, m); }
+      rebuildAnimLists();
+    }
+
+    function rebuildWorldMeshes() {
+      if (!scene || !state) return;
+      for (const m of buildingMeshes.values()) scene.remove(m);
+      buildingMeshes.clear();
+      const hub = state.buildings[HUB_Y][HUB_X];
+      if (hub) { const hm = buildMachineMesh(hub); scene.add(hm); buildingMeshes.set(`${HUB_X},${HUB_Y}`, hm); }
+      for (const b of activeBuildings) { const bm = buildMachineMesh(b); scene.add(bm); buildingMeshes.set(`${b.x},${b.y}`, bm); }
+      rebuildAnimLists();
+    }
+
+    function fireBolt(tx, ty, isNode) {
+      if (!scene) return;
+      const { wx, wz } = t2w(tx, ty), m = new THREE.Mesh(GEO.bolt, isNode ? MAT.cyan : MAT.amber);
+      m.position.set(wx, 1, wz - .25); m.rotation.x = .68; scene.add(m); bolts.push({ mesh: m, life: 1 });
+    }
+
+    function updateGhost(hx, hy) {
+      if (!ghostGroup || !state) return;
+      while (ghostGroup.children.length) ghostGroup.remove(ghostGroup.children[0]);
+      if (hx < 0 || hy < 0 || hx >= MAP_SIZE || hy >= MAP_SIZE) return;
+      const addBox = (tx, ty, mat, h = .55, dir = null) => {
+        const { wx, wz } = t2w(tx, ty);
+        part(ghostGroup, GEO.box, mat, [.92, h, .92], [wx, h/2 + .02, wz]);
+        if (dir !== null) {
+          const a = part(ghostGroup, GEO.box, MAT.gArr, [.42, .08, .14], [wx + DIRS[dir].dx*.25, h + .08, wz + DIRS[dir].dy*.25]);
+          a.rotation.y = DIRS[dir].rotY;
+        }
+      };
+      if (selectedTool === 'blueprint' && activeBlueprint) {
+        const tiles = getRotatedBP(activeBlueprint, bpRotation), aff = canAfford(getBPCost(activeBlueprint));
+        for (const t of tiles) addBox(hx+t.dx, hy+t.dy, isBPTileValid(hx+t.dx, hy+t.dy, t) && aff ? MAT.gBp : MAT.gBad, t.type==='belt'?.25:.65, BUILDINGS[t.type]?.rotatable ? t.dir : null);
+      } else if (selectedTool === 'demolish') addBox(hx, hy, MAT.gBad, .8);
+      else if (selectedTool && BUILDINGS[selectedTool]) {
+        const ok = canPlace(hx, hy, selectedTool, true) && canAfford(BUILDINGS[selectedTool].cost);
+        addBox(hx, hy, ok ? MAT.gOk : MAT.gBad, selectedTool==='belt'?.25:.65, BUILDINGS[selectedTool].rotatable ? selectedDir : null);
+        if (selectedTool === 'beacon') { const { wx, wz } = t2w(hx, hy); part(ghostGroup, GEO.box, MAT.gAura, [5, .08, 5], [wx, .06, wz]); }
+      } else addBox(hx, hy, MAT.gCur, .06);
+    }
+
+    function pickTileFromEvent(e) {
+      if (!renderer || !camera) return { tx:-1, ty:-1 };
+      const r = renderer.domElement.getBoundingClientRect();
+      raycaster.setFromCamera(new THREE.Vector2(((e.clientX-r.left)/r.width)*2-1, -((e.clientY-r.top)/r.height)*2+1), camera);
+      const hit = new THREE.Vector3();
+      return raycaster.ray.intersectPlane(groundPlane, hit) ? w2t(hit.x, hit.z) : { tx:-1, ty:-1 };
+    }
+
+    function resize() {
+      if (!renderer || !camera) return;
+      const w = innerWidth, h = innerHeight, asp = w / h, fr = 12.5 / camZoom;
+      renderer.setSize(w, h, false);
+      Object.assign(camera, { left:-fr*asp, right:fr*asp, top:fr, bottom:-fr });
+      camera.updateProjectionMatrix();
+    }
+
+    function render(dt, now) {
+      if (!renderer || !state) return;
+      pitchBlend += ((topDownMode ? 1 : 0) - pitchBlend) * Math.min(1, dt * 8);
+      const horiz = 26 * (1 - pitchBlend * 0.94), elev = 19.5 + pitchBlend * 14;
+      camera.position.set(camTarget.x + Math.cos(camYaw) * horiz, elev, camTarget.z + Math.sin(camYaw) * horiz);
+      camera.lookAt(camTarget.x, 0.2, camTarget.z);
+
+      for (const s of drillSpinners) s.rotation.y += dt * 4.5 * state.power.ratio;
+      for (const l of labSpinners) l.rotation.y += dt * 2.2;
+      if (hubBeacon) hubBeacon.scale.setScalar(0.34 + Math.sin(now * 0.005) * 0.05);
+
+      let cIdx = 0;
+      const getCargo = id => {
+        if (!cargoPool[cIdx]) { const m = new THREE.Mesh(GEO.cargo, MAT.white); m.castShadow = true; scene.add(m); cargoPool[cIdx] = m; }
+        const m = cargoPool[cIdx++]; m.visible = true; m.geometry = itemGeos[id] || GEO.cargo; m.material = itemMats[id] || MAT.white; return m;
+      };
+      // Iterates ONLY activeBuildings instead of 9,216 tiles!
+      for (let i = 0; i < activeBuildings.length; i++) {
+        const b = activeBuildings[i];
+        if (b.type === 'belt' && b.item) {
+          const { wx, wz } = t2w(b.x, b.y), p = b.itemPos, inv = 1 - p;
+          const sx = wx + DIRS[b.fromDir].dx*.5, sz = wz + DIRS[b.fromDir].dy*.5, ex = wx + DIRS[b.dir].dx*.5, ez = wz + DIRS[b.dir].dy*.5;
+          getCargo(b.item).position.set(inv*inv*sx + 2*inv*p*wx + p*p*ex, .3, inv*inv*sz + 2*inv*p*wz + p*p*ez);
+        } else if (b.type === 'bridge') {
+          const { wx, wz } = t2w(b.x, b.y);
+          if (b.itemH) getCargo(b.itemH).position.set(wx + DIRS[b.dirH].dx*(b.itemHPos-.5), .28, wz);
+          if (b.itemV) getCargo(b.itemV).position.set(wx, .48, wz + DIRS[b.dirV].dy*(b.itemVPos-.5));
+        } else if (b.type === 'splitter' && b.item) {
+          const { wx, wz } = t2w(b.x, b.y); getCargo(b.item).position.set(wx, .58, wz);
+        }
+      }
+      for (let i = cIdx; i < cargoPool.length; i++) cargoPool[i].visible = false;
+
+      for (let i = 0; i < drones.length; i++) {
+        if (!dronePool[i]) {
+          const dg = new THREE.Group(), load = new THREE.Mesh(GEO.cargo, MAT.white); load.position.y = -.18;
+          dg.add(new THREE.Mesh(GEO.drone, MAT.orange), load); dg.userData.load = load; scene.add(dg); dronePool[i] = dg;
+        }
+        const d = drones[i], dm = dronePool[i], { wx, wz } = t2w(d.x, d.y);
+        dm.visible = true; dm.position.set(wx, 1.5 + Math.sin(d.t * Math.PI) * 1.2, wz); dm.rotation.y += dt * 4;
+        dm.userData.load.geometry = itemGeos[d.item] || GEO.cargo; dm.userData.load.material = itemMats[d.item] || MAT.white;
+      }
+      for (let i = drones.length; i < dronePool.length; i++) dronePool[i].visible = false;
+
+      for (const s of smelterStacks) if ((s.timer -= dt) <= 0 && smokes.length < 36) {
+        s.timer = .75 + Math.random() * .4;
+        const p = new THREE.Mesh(GEO.crys, MAT.smoke); p.scale.setScalar(.6); p.position.set(s.x, 1.32, s.z); scene.add(p); smokes.push({ mesh: p, life: 1.2 });
+      }
+      for (let i = smokes.length - 1; i >= 0; i--) {
+        const p = smokes[i]; p.life -= dt; p.mesh.position.y += dt * .8; p.mesh.position.x += dt * .2; p.mesh.scale.setScalar(.6 + (1.2 - p.life) * .8);
+        if (p.life <= 0) { scene.remove(p.mesh); smokes.splice(i, 1); }
+      }
+      for (let i = bolts.length - 1; i >= 0; i--) {
+        const b = bolts[i]; b.life -= dt * 1.1; b.mesh.position.y += dt * 16; b.mesh.position.z -= dt * 11;
+        if (b.life <= 0) { scene.remove(b.mesh); bolts.splice(i, 1); }
+      }
+      renderer.render(scene, camera);
+    }
+
+    return {
+      init, resize, render, rebuildWorldMeshes, syncTileMesh, pickTileFromEvent, updateGhost, fireBolt,
+      pan(dx, dz) {
+        const lim = MAP_SIZE / 2 - 2;
+        camTarget.x = Math.max(-lim, Math.min(lim, camTarget.x + Math.sin(camYaw)*dx - Math.cos(camYaw)*dz));
+        camTarget.z = Math.max(-lim, Math.min(lim, camTarget.z - Math.cos(camYaw)*dx - Math.sin(camYaw)*dz));
+      },
+      panScreen(dxPx, dyPx) {
+        const k = (26 / camZoom) / Math.max(320, innerHeight);
+        const dx = -dxPx * k, dz = dyPx * k * (topDownMode ? 1.0 : 1.38);
+        const lim = MAP_SIZE / 2 - 2;
+        camTarget.x = Math.max(-lim, Math.min(lim, camTarget.x + Math.sin(camYaw)*dx - Math.cos(camYaw)*dz));
+        camTarget.z = Math.max(-lim, Math.min(lim, camTarget.z - Math.cos(camYaw)*dx - Math.sin(camYaw)*dz));
+      },
+      getCenterTile: () => w2t(camTarget.x, camTarget.z),
+      orbit: d => { camYaw += d; },
+      zoomBy: f => { camZoom = Math.max(0.22, Math.min(2.4, camZoom * f)); resize(); },
+      center: () => { camTarget.set(0,0,0); camZoom = 1; resize(); },
+      toggleTop: () => (topDownMode = !topDownMode)
+    };
+  })();
+
+  // =========================================================================
+  // 6. STYLE 02: VISUAL 2D BLUEPRINT CAD EDITOR
+  // =========================================================================
+  const cad2D = (() => {
+    const GRID = 16;
+    let open = false, canvas, ctx, mCanvas, mCtx, tool = 'belt', dir = 0, recipe = 'circuit', oreHint = 'iron_ore';
+    let droneMode = 'supply', droneItem = 'iron_ingot', hover = { x:-1, y:-1 }, painting = false, erasing = false, lastCell = null, scanOn = true, meterCur = .3, eraseMode = false;
+    let grid = Array.from({ length: GRID }, () => Array(GRID).fill(null));
+
+    function initUI() {
+      canvas = $('cadCanvas'); ctx = canvas.getContext('2d'); mCanvas = $('cadMeter'); mCtx = mCanvas.getContext('2d');
+      $('cadDroneItemSel').innerHTML = Object.values(ITEMS).map(it => `<option value="${it.id}">${it.name}</option>`).join('');
+      const gEl = $('cadToolGrid');
+      gEl.innerHTML = BUILDING_ORDER.map(id => {
+        const d = BUILDINGS[id];
+        return `<button class="cad-btn ${id===tool?'active':''}" data-t="${id}" title="${d.desc}"><span class="row" style="gap:5px;flex-wrap:nowrap;min-width:0;overflow:hidden"><span style="flex-shrink:0;display:inline-flex">${uiIcon(id)}</span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${d.name}</span></span><span class="cad-led"></span></button>`;
+      }).join('');
+      gEl.querySelectorAll('[data-t]').forEach(btn => btn.addEventListener('click', () => {
+        tool = btn.dataset.t; gEl.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('active', b === btn));
+        eraseMode = false; $('cadEraseBtn')?.classList.remove('active');
+        updateToolExplainer(); sfx.click();
+      }));
+      refreshPresetDropdown(); loadPreset('bp_sails'); updateToolExplainer();
+
+      canvas.addEventListener('contextmenu', e => e.preventDefault());
+      canvas.addEventListener('mousedown', e => {
+        const c = pickCell(e); if (!c) return;
+        if (e.button === 2 || eraseMode) { erasing = true; grid[c.y][c.x] = null; sfx.del(); }
+        else if (e.button === 0) { painting = true; lastCell = c; placeCell(c.x, c.y, dir); }
+        updateCadTelemetry(); updateHoverCard();
+      });
+      window.addEventListener('mousemove', e => {
+        if (!open) return;
+        const c = pickCell(e); hover = c || { x:-1, y:-1 }; updateHoverCard();
+        if (c && erasing) { grid[c.y][c.x] = null; updateCadTelemetry(); }
+        else if (c && painting && (!lastCell || c.x !== lastCell.x || c.y !== lastCell.y)) {
+          if (tool === 'belt' && lastCell) {
+            const dx = c.x - lastCell.x, dy = c.y - lastCell.y;
+            dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
+            if (grid[lastCell.y][lastCell.x]?.type === 'belt') grid[lastCell.y][lastCell.x].dir = dir;
+            $('cadRotBadge').textContent = DIRS[dir].arrow;
+          }
+          placeCell(c.x, c.y, dir); lastCell = c; updateCadTelemetry();
+        }
+      });
+      window.addEventListener('mouseup', () => { painting = erasing = false; lastCell = null; });
+        canvas.addEventListener('touchstart', e => {
+        if (!open) return; e.preventDefault();
+        const c = pickCell(e.touches[0]); if (!c) return;
+        hover = c; lastCell = c;
+        if (eraseMode) { erasing = true; grid[c.y][c.x] = null; sfx.del(); }
+        else { painting = true; placeCell(c.x, c.y, dir); }
+        updateCadTelemetry(); updateHoverCard();
+      }, { passive:false });
+
+      canvas.addEventListener('touchmove', e => {
+        if (!open) return; e.preventDefault();
+        const c = pickCell(e.touches[0]); hover = c || { x:-1, y:-1 }; updateHoverCard();
+        if (!c) return;
+        if (erasing) { grid[c.y][c.x] = null; updateCadTelemetry(); }
+        else if (painting && (!lastCell || c.x !== lastCell.x || c.y !== lastCell.y)) {
+          if (tool === 'belt' && lastCell) {
+            const dx = c.x - lastCell.x, dy = c.y - lastCell.y;
+            dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
+            if (grid[lastCell.y][lastCell.x]?.type === 'belt') grid[lastCell.y][lastCell.x].dir = dir;
+            $('cadRotBadge').textContent = DIRS[dir].arrow;
+          }
+          placeCell(c.x, c.y, dir); lastCell = c; updateCadTelemetry();
+        }
+      }, { passive:false });
+
+      canvas.addEventListener('touchend', () => { painting = erasing = false; lastCell = null; });
+    }
+
+    function updateToolExplainer() {
+      const d = BUILDINGS[tool]; if (!d) return;
+      const pTxt = d.power < 0 ? `<span style="color:#70c1ff">+${-d.power} МВт</span>` : d.power > 0 ? `<span style="color:#ff8a5b">-${d.power} МВт</span>` : `<span style="color:#8ac97c">0 МВт</span>`;
+      const costTxt = Object.entries(d.cost).map(([k,v]) => `${v} ${ITEMS[k].short}`).join(' + ');
+      $('cadToolExplainer').innerHTML = `<div class="sb" style="margin-bottom:3px"><strong style="color:#f6b33c;font-size:12.5px">${d.name}</strong><span class="mono" style="font-size:10.5px">${pTxt}</span></div><div style="color:#8ac97c;font-weight:600;margin-bottom:3px">➔ ${d.flow}</div><div style="color:#d6cbb8;font-size:11px">${d.desc}</div><div style="margin-top:4px;font-size:10.5px;color:#b8ad99">Цена: <b>${costTxt}</b></div>`;
+      const sR = tool==='assembler', sO = tool==='miner', sD = tool==='drone_tower';
+      $('cadContextCfg').style.display = (sR||sO||sD) ? 'flex' : 'none';
+      $('cadCfgRecipeWrap').style.display = sR ? 'block' : 'none';
+      $('cadCfgOreWrap').style.display = sO ? 'block' : 'none';
+      $('cadCfgDroneWrap').style.display = sD ? 'block' : 'none';
+    }
+
+    function updateHoverCard() {
+      const card = $('cadHoverCard'), dTool = BUILDINGS[tool];
+      if (hover.x < 0) { card.innerHTML = `<span><b>ЛКМ</b> — «${dTool.name}» · <b>ПКМ</b> — стереть · <b>[R]</b> — поворот (${DIRS[dir].arrow})</span><span class="mono" style="color:#8ac97c">16×16</span>`; return; }
+      const c = grid[hover.y][hover.x];
+      if (!c) { card.innerHTML = `<span>Пусто — <b>ЛКМ</b> поставит <b>${dTool.name}</b> (${dTool.flow})</span><span class="mono" style="color:#8ac97c">X:${hover.x+1} Y:${hover.y+1}</span>`; return; }
+      const d = BUILDINGS[c.type];
+      let det = d.flow;
+      if (c.type === 'assembler' && RECIPES[c.recipe]) { const r = RECIPES[c.recipe]; det = `Рецепт: ${Object.entries(r.in).map(([k,v])=>`${v} ${ITEMS[k].short}`).join(' + ')} ➔ ${ITEMS[r.out].name}`; }
+      else if (c.type === 'miner' && c.oreHint) det = `Генерирует: ${ITEMS[c.oreHint].name}`;
+      else if (c.type === 'drone_tower') det = `${c.droneMode==='supply'?'Отдаёт':'Принимает'}: ${ITEMS[c.droneItem].name}`;
+      card.innerHTML = `<span><b style="color:#f6b33c">${d.name}</b>${d.rotatable?` · ${DIRS[c.dir||0].arrow}`:''} · ${det} <span style="opacity:.7">(ПКМ — убрать)</span></span><span class="mono" style="color:#8ac97c">X:${hover.x+1} Y:${hover.y+1}</span>`;
+    }
+
+    function placeCell(x, y, d) {
+      if (tool === 'belt' && grid[y][x]?.type === 'belt' && (grid[y][x].dir % 2) !== (d % 2)) { grid[y][x] = { type:'bridge', dir:0 }; sfx.build(); return; }
+      const e = { type: tool, dir: BUILDINGS[tool].rotatable ? d : 0 };
+      if (tool === 'assembler') e.recipe = recipe;
+      if (tool === 'miner') e.oreHint = oreHint;
+      if (tool === 'drone_tower') { e.droneMode = droneMode; e.droneItem = droneItem; }
+      grid[y][x] = e; sfx.click();
+    }
+
+    function pickCell(e) {
+      const r = canvas.getBoundingClientRect(), sz = Math.min(r.width - 44, r.height - 96), cell = sz / GRID;
+      const x = Math.floor((e.clientX - r.left - (r.width - sz)/2) / cell), y = Math.floor((e.clientY - r.top - (38 + (r.height - 96 - sz)/2)) / cell);
+      return (x >= 0 && y >= 0 && x < GRID && y < GRID) ? { x, y } : null;
+    }
+
+    function refreshPresetDropdown() {
+      $('cadPresetSelect').innerHTML = `<option value="">— Выберите готовый комплекс —</option>` + [...PRESET_BLUEPRINTS, ...customBlueprints].map(bp => `<option value="${bp.id}">${bp.name}</option>`).join('');
+    }
+    function loadPreset(id) {
+      const bp = [...PRESET_BLUEPRINTS, ...customBlueprints].find(b => b.id === id); if (!bp) return;
+      grid = Array.from({ length: GRID }, () => Array(GRID).fill(null));
+      const { w, h } = getBPBounds(bp), ox = Math.max(0, Math.floor((GRID - w)/2)), oy = Math.max(0, Math.floor((GRID - h)/2));
+      for (const t of bp.tiles) if (ox+t.dx < GRID && oy+t.dy < GRID) grid[oy+t.dy][ox+t.dx] = { ...t };
+      updateCadTelemetry(); sfx.ok();
+    }
+    function compileGridToBlueprint(name = 'Свой чертёж') {
+      const tiles = [];
+      for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) if (grid[y][x]) tiles.push({ ...grid[y][x], dx: x, dy: y });
+      if (!tiles.length) return null;
+      const mx = Math.min(...tiles.map(t => t.dx)), my = Math.min(...tiles.map(t => t.dy));
+      for (const t of tiles) { t.dx -= mx; t.dy -= my; }
+      return { id: 'cad_' + Date.now(), name, tiles };
+    }
+
+    function updateCadTelemetry() {
+      let count = 0, prod = 0, cons = 0; const cost = {};
+      for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
+        const c = grid[y][x]; if (!c) continue; count++;
+        const d = BUILDINGS[c.type]; if (d.power < 0) prod += -d.power; else cons += d.power;
+        for (const [k,v] of Object.entries(d.cost||{})) cost[k] = (cost[k]||0) + v;
+      }
+      $('cadStatusReadout').textContent = `Модулей: ${count} · Направление: ${DIRS[dir].arrow} ${DIRS[dir].name}`;
+      $('cadPowerText').textContent = `+${prod} / -${cons} МВт`;
+      $('cadCostSummary').innerHTML = !count ? 'Сетка пуста. Выберите готовый завод выше или нарисуйте схему.'
+        : (adminMode && adminOpts.freeBuild) ? `<b style="color:var(--pur)">Песочница:</b> постройка всех ${count} модулей бесплатна!`
+        : `<b>Нужно ресурсов (${count} шт.):</b><br>` + Object.entries(cost).map(([k,v]) => { const hv = state?.inventory[k]||0; return `<span style="color:${hv>=v?'#1c7c54':'#c84323'};font-weight:700">${ITEMS[k].short}: ${v} <span style="opacity:.7">(${hv})</span></span>`; }).join(' · ');
+    }
+
+    function resize() {
+      if (!open || !canvas) return;
+      const r = canvas.parentElement.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = Math.max(200, Math.floor(r.width * dpr)); canvas.height = Math.max(200, Math.floor(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawPictogram(c, cx, cy, cell, col, now) {
+      const r = cell * .3, t = c.type;
+      ctx.save(); ctx.strokeStyle = ctx.fillStyle = col; ctx.lineWidth = Math.max(1.4, cell * .055); ctx.lineCap = ctx.lineJoin = 'round';
+      if (t === 'belt') {
+        ctx.translate(cx, cy); ctx.rotate((c.dir||0) * Math.PI/2);
+        const sh = ((now * .0025) % 1) * cell * .34 - cell * .17;
+        for (let i = -1; i <= 1; i++) {
+          const ox = i * cell * .28 + sh; if (Math.abs(ox) > cell * .32) continue;
+          ctx.beginPath(); ctx.moveTo(ox-r*.35,-r*.5); ctx.lineTo(ox+r*.25,0); ctx.lineTo(ox-r*.35,r*.5); ctx.stroke();
+        }
+      } else if (t === 'bridge') {
+        ctx.beginPath(); ctx.moveTo(cx-r,cy); ctx.lineTo(cx+r,cy); ctx.moveTo(cx,cy-r); ctx.lineTo(cx,cy+r); ctx.stroke();
+        ctx.fillStyle = '#110f0a'; ctx.fillRect(cx-r*.35,cy-r*.35,r*.7,r*.7); ctx.strokeRect(cx-r*.35,cy-r*.35,r*.7,r*.7);
+      } else if (t === 'splitter') {
+        ctx.translate(cx, cy); ctx.rotate((c.dir||0) * Math.PI/2);
+        ctx.beginPath(); ctx.moveTo(-r,0); ctx.lineTo(r*.7,0); ctx.moveTo(0,0); ctx.lineTo(r*.6,-r*.75); ctx.moveTo(0,0); ctx.lineTo(r*.6,r*.75); ctx.stroke();
+      } else if (t === 'storage') {
+        ctx.strokeRect(cx-r*.75,cy-r*.75,r*1.5,r*1.5); ctx.beginPath(); ctx.moveTo(cx-r*.75,cy-r*.2); ctx.lineTo(cx+r*.75,cy-r*.2); ctx.stroke();
+      } else if (t === 'miner') {
+        ctx.fillStyle = ITEMS[c.oreHint||'iron_ore']?.color || col;
+        ctx.beginPath(); ctx.moveTo(cx,cy-r*.9); ctx.lineTo(cx+r*.7,cy-r*.15); ctx.lineTo(cx,cy+r*.6); ctx.lineTo(cx-r*.7,cy-r*.15); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.stroke();
+      } else if (t === 'smelter') {
+        ctx.strokeRect(cx-r*.8,cy-r*.7,r*1.6,r*1.25); ctx.fillStyle = '#ff6b35'; ctx.beginPath(); ctx.arc(cx,cy-r*.05,r*.42,0,Math.PI*2); ctx.fill();
+      } else if (t === 'assembler') {
+        const out = RECIPES[c.recipe]?.out || 'circuit';
+        ctx.beginPath(); ctx.arc(cx,cy-r*.12,r*.78,0,Math.PI*2); ctx.stroke();
+        ctx.fillStyle = ITEMS[out]?.color || '#38bdf8';
+        if (out === 'solar_sail') { ctx.beginPath(); ctx.moveTo(cx,cy-r*.65); ctx.lineTo(cx+r*.55,cy-r*.12); ctx.lineTo(cx,cy+r*.4); ctx.lineTo(cx-r*.55,cy-r*.12); ctx.closePath(); ctx.fill(); }
+        else if (out === 'circuit') { ctx.fillRect(cx-r*.42,cy-r*.52,r*.84,r*.8); ctx.fillStyle='#fde047'; ctx.fillRect(cx-r*.16,cy-r*.26,r*.32,r*.28); }
+        else if (out === 'frame') { ctx.strokeStyle='#cbd5e1'; ctx.lineWidth=1.6; ctx.strokeRect(cx-r*.42,cy-r*.52,r*.84,r*.8); ctx.beginPath(); ctx.moveTo(cx-r*.4,cy-r*.5); ctx.lineTo(cx+r*.4,cy+r*.28); ctx.stroke(); }
+        else if (out === 'solar_cell') { ctx.fillRect(cx-r*.48,cy-r*.46,r*.96,r*.68); ctx.strokeStyle='#93c5fd'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(cx,cy-r*.46); ctx.lineTo(cx,cy+r*.22); ctx.stroke(); }
+        else if (out === 'sphere_node') { ctx.beginPath(); ctx.arc(cx,cy-r*.12,r*.42,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='#fff'; ctx.lineWidth=1.2; ctx.beginPath(); ctx.moveTo(cx-r*.55,cy-r*.12); ctx.lineTo(cx+r*.55,cy-r*.12); ctx.moveTo(cx,cy-r*.66); ctx.lineTo(cx,cy+r*.42); ctx.stroke(); }
+        else { ctx.beginPath(); ctx.arc(cx,cy-r*.12,r*.42,0,Math.PI*2); ctx.fill(); }
+      } else if (t === 'solar_panel') {
+        ctx.fillStyle = 'rgba(112,193,255,.25)'; ctx.fillRect(cx-r*.85,cy-r*.65,r*1.7,r*1.15); ctx.strokeRect(cx-r*.85,cy-r*.65,r*1.7,r*1.15);
+        ctx.beginPath(); ctx.moveTo(cx,cy-r*.65); ctx.lineTo(cx,cy+r*.5); ctx.moveTo(cx-r*.85,cy-r*.08); ctx.lineTo(cx+r*.85,cy-r*.08); ctx.stroke();
+      } else if (t === 'generator') {
+        ctx.beginPath(); ctx.moveTo(cx+r*.15,cy-r*.85); ctx.lineTo(cx-r*.45,cy+r*.05); ctx.lineTo(cx+r*.05,cy+r*.05); ctx.lineTo(cx-r*.2,cy+r*.85); ctx.lineTo(cx+r*.45,cy-r*.1); ctx.lineTo(cx-r*.05,cy-r*.1); ctx.closePath(); ctx.fill();
+      } else if (t === 'lab') {
+        ctx.beginPath(); ctx.moveTo(cx-r*.3,cy-r*.8); ctx.lineTo(cx+r*.3,cy-r*.8); ctx.moveTo(cx-r*.18,cy-r*.8); ctx.lineTo(cx-r*.7,cy+r*.55); ctx.lineTo(cx+r*.7,cy+r*.55); ctx.lineTo(cx+r*.18,cy-r*.8); ctx.stroke();
+      } else if (t === 'railgun') {
+        ctx.beginPath(); ctx.moveTo(cx-r*.75,cy+r*.65); ctx.lineTo(cx+r*.75,cy-r*.75); ctx.moveTo(cx+r*.15,cy-r*.75); ctx.lineTo(cx+r*.75,cy-r*.75); ctx.lineTo(cx+r*.75,cy-r*.15); ctx.stroke();
+      } else if (t === 'receiver') {
+        ctx.beginPath(); ctx.arc(cx,cy-r*.1,r*.72,Math.PI*.8,Math.PI*2.2); ctx.stroke(); ctx.beginPath(); ctx.arc(cx,cy-r*.1,r*.25,0,Math.PI*2); ctx.fill();
+      } else if (t === 'beacon') {
+        ctx.beginPath(); ctx.moveTo(cx,cy-r*.85); ctx.lineTo(cx+r*.75,cy); ctx.lineTo(cx,cy+r*.85); ctx.lineTo(cx-r*.75,cy); ctx.closePath(); ctx.stroke(); ctx.beginPath(); ctx.arc(cx,cy,r*.25,0,Math.PI*2); ctx.fill();
+      } else if (t === 'drone_tower') {
+        ctx.beginPath(); ctx.ellipse(cx,cy-r*.15,r*.8,r*.35,0,0,Math.PI*2); ctx.stroke();
+        ctx.fillStyle = ITEMS[c.droneItem||'iron_ingot']?.color || '#fff'; ctx.beginPath(); ctx.arc(cx,cy-r*.15,r*.28,0,Math.PI*2); ctx.fill();
+      }
+      ctx.restore();
+      if (BUILDINGS[t].rotatable && t !== 'belt') {
+        const d = DIRS[c.dir||0]; ctx.fillStyle = '#fff5d6'; ctx.beginPath(); ctx.arc(cx + d.dx*cell*.38, cy + d.dy*cell*.38, Math.max(2.3, cell*.085), 0, Math.PI*2); ctx.fill();
+      }
+    }
+
+    function render(now) {
+      if (!open || !canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect(), W = rect.width, H = rect.height;
+      ctx.fillStyle = '#110f0a'; ctx.fillRect(0, 0, W, H);
+      const vig = ctx.createRadialGradient(W/2, H/2, 40, W/2, H/2, Math.max(W,H)*.65);
+      vig.addColorStop(0,'rgba(245,166,35,.09)'); vig.addColorStop(1,'rgba(0,0,0,.52)'); ctx.fillStyle = vig; ctx.fillRect(0,0,W,H);
+
+      const sz = Math.min(W - 44, H - 96), cell = sz / GRID, ox = (W - sz)/2, oy = 38 + (H - 96 - sz)/2;
+      for (let i = 0; i <= GRID; i++) {
+        ctx.strokeStyle = i%4===0 ? 'rgba(245,166,35,.34)' : 'rgba(245,166,35,.13)'; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(ox+i*cell,oy); ctx.lineTo(ox+i*cell,oy+sz); ctx.moveTo(ox,oy+i*cell); ctx.lineTo(ox+sz,oy+i*cell); ctx.stroke();
+      }
+      if (hover.x >= 0 && (tool === 'beacon' || grid[hover.y][hover.x]?.type === 'beacon')) {
+        const bx = Math.max(0,hover.x-2), by = Math.max(0,hover.y-2), ex = Math.min(GRID,hover.x+3), ey = Math.min(GRID,hover.y+3);
+        ctx.fillStyle = 'rgba(56,189,248,.12)'; ctx.strokeStyle = 'rgba(56,189,248,.55)'; ctx.lineWidth = 1.5;
+        ctx.fillRect(ox+bx*cell,oy+by*cell,(ex-bx)*cell,(ey-by)*cell); ctx.strokeRect(ox+bx*cell,oy+by*cell,(ex-bx)*cell,(ey-by)*cell);
+      }
+      for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
+        const c = grid[y][x]; if (!c) continue;
+        const px = ox + x*cell, py = oy + y*cell, cx = px + cell/2, cy = py + cell/2, d = BUILDINGS[c.type];
+        const col = d.cat==='log' ? '#8ac97c' : d.cat==='sci' ? '#ff7849' : d.cat==='pwr' ? '#70c1ff' : '#f6b33c';
+        ctx.fillStyle = col + '20'; ctx.strokeStyle = col; ctx.lineWidth = 1.4;
+        ctx.fillRect(px+2, py+2, cell-4, cell-4); ctx.strokeRect(px+2, py+2, cell-4, cell-4);
+        drawPictogram(c, cx, cy - (c.type==='belt'?0:cell*.06), cell, col, now);
+        if (c.type !== 'belt' && cell >= 26) {
+          const tag = c.type==='assembler' && RECIPES[c.recipe] ? ITEMS[RECIPES[c.recipe].out].tag
+            : c.type==='miner' && c.oreHint ? ITEMS[c.oreHint].tag
+            : c.type==='drone_tower' ? (c.droneMode==='supply'?'↑':'↓') + ITEMS[c.droneItem].tag : d.shortName;
+          ctx.fillStyle = '#fff2cf'; ctx.font = `700 ${Math.max(8,Math.min(11,Math.floor(cell*.22)))}px "Space Grotesk",sans-serif`; ctx.textAlign = 'center';
+          ctx.fillText(tag, cx, py + cell - 4);
+        }
+      }
+      if (hover.x >= 0) { ctx.strokeStyle = '#ffdf80'; ctx.lineWidth = 2.2; ctx.strokeRect(ox+hover.x*cell+1, oy+hover.y*cell+1, cell-2, cell-2); }
+
+      // Analog Power Load Meter
+      const mw = mCanvas.width, mh = mCanvas.height, mcx = mw/2, mcy = mh + 14, mr = 58;
+      mCtx.fillStyle = '#f3eee2'; mCtx.fillRect(0, 0, mw, mh);
+      mCtx.strokeStyle = '#332e26'; mCtx.lineWidth = 2; mCtx.beginPath(); mCtx.arc(mcx,mcy,mr,Math.PI*1.15,Math.PI*1.85); mCtx.stroke();
+      mCtx.strokeStyle = '#1c7c54'; mCtx.lineWidth = 5; mCtx.beginPath(); mCtx.arc(mcx,mcy,mr-4,Math.PI*1.15,Math.PI*1.62); mCtx.stroke();
+      mCtx.strokeStyle = '#c84323'; mCtx.lineWidth = 5; mCtx.beginPath(); mCtx.arc(mcx,mcy,mr-4,Math.PI*1.66,Math.PI*1.85); mCtx.stroke();
+      let cons = 0, prod = 1;
+      for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) if (grid[y][x]) { const p = BUILDINGS[grid[y][x].type].power; if (p < 0) prod += -p; else cons += p; }
+      meterCur += (Math.min(.96, cons / Math.max(20, prod)) - meterCur) * .08;
+      const ang = Math.PI * (1.15 + .7 * Math.max(.05, Math.min(.97, meterCur + Math.sin(now*.012)*.012)));
+      mCtx.strokeStyle = '#c84323'; mCtx.lineWidth = 2.2; mCtx.beginPath(); mCtx.moveTo(mcx,mcy); mCtx.lineTo(mcx+Math.cos(ang)*(mr-6),mcy+Math.sin(ang)*(mr-6)); mCtx.stroke();
+      mCtx.fillStyle = '#3d382f'; mCtx.font = '700 9.5px "Space Grotesk",sans-serif'; mCtx.textAlign = 'center'; mCtx.fillText('НАГРУЗКА НА ЭНЕРГОСЕТЬ СХЕМЫ', mcx, mh - 5);
+    }
+
+    return {
+      initUI, render, resize, loadPreset, refreshPresetDropdown, compileGridToBlueprint, updateCadTelemetry,
+      setOpen: v => { open = v; if (v) { resize(); updateCadTelemetry(); updateToolExplainer(); updateHoverCard(); } },
+      isOpen: () => open,
+      rotate: () => { dir = (dir+1)%4; $('cadRotBadge').textContent = DIRS[dir].arrow; updateCadTelemetry(); updateHoverCard(); sfx.click(); },
+      clear: () => { grid = Array.from({ length: GRID }, () => Array(GRID).fill(null)); updateCadTelemetry(); sfx.del(); },
+      setRecipe: r => { recipe = r; }, setOreHint: o => { oreHint = o; },
+      setDroneCfg: () => { droneMode = $('cadDroneModeSel').value; droneItem = $('cadDroneItemSel').value; },
+      toggleScan: () => { scanOn = !scanOn; $('cadScanlines').style.display = scanOn ? 'block' : 'none'; $('cadScanToggle').classList.toggle('active', scanOn); },
+      toggleErase: () => { eraseMode = !eraseMode; $('cadEraseBtn')?.classList.toggle('active', eraseMode); sfx.click(); }
+    };
+  })();
+
+  // =========================================================================
+  // 7. STYLE 04: 3D INFINITE MULTI-LAYER DYSON SPHERE ENGINE
+  // =========================================================================
+  const orbit3D = (() => {
+    let initialized = false, open = false, renderer, scene, camera, starCore, starCorona;
+    let completedGrp, activeGrp, planetOrbit, planetMesh, orbitTrack;
+    let yaw = .55, pitch = .34, dist = 10.5, targetDist = 10.5, dragging = false, lx = 0, ly = 0;
+    const actNodes = [], actStruts = [], actPanels = [], actSails = [], doneObjs = [], arcs = [], pendingArcs = [];
+    let builtDone = -1, builtAct = -1, lastN = -1, lastS = -1;
+
+    const UNIT_PTS = [], EDGES = [], TRIS = [], GA = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < 20; i++) { const y = 1 - (i/19)*2, r = Math.sqrt(Math.max(0, 1 - y*y)); UNIT_PTS.push(new THREE.Vector3(Math.cos(GA*i)*r, y, Math.sin(GA*i)*r)); }
+    for (let i = 0; i < 20; i++) for (let j = i+1; j < 20; j++) if (UNIT_PTS[i].distanceTo(UNIT_PTS[j]) < 1.18) {
+      EDGES.push([i, j]);
+      for (let k = j+1; k < 20; k++) if (UNIT_PTS[i].distanceTo(UNIT_PTS[k]) < 1.18 && UNIT_PTS[j].distanceTo(UNIT_PTS[k]) < 1.18) TRIS.push([i, j, k]);
+    }
+
+    function init() {
+      if (initialized) return; initialized = true;
+      const canvas = $('orbitCanvas');
+      renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setClearColor(0x0c1118, 1);
+      scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(44, 1, .1, 450);
+      scene.add(new THREE.HemisphereLight(0xfff4df, 0x1e293b, .72), new THREE.PointLight(0xffcf70, 2.3, 180));
+
+      const pts = []; for (let i = 0; i < 750; i++) { const r = 90+Math.random()*140, t = Math.random()*Math.PI*2, p = Math.acos(2*Math.random()-1); pts.push(r*Math.sin(p)*Math.cos(t), r*Math.cos(p), r*Math.sin(p)*Math.sin(t)); }
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ color:0xe6e1d6, size:.35 })));
+
+      starCore = new THREE.Mesh(new THREE.IcosahedronGeometry(1.4, 2), new THREE.MeshBasicMaterial({ color:0xffd56b }));
+      starCorona = new THREE.Mesh(new THREE.IcosahedronGeometry(1.72, 2), new THREE.MeshBasicMaterial({ color:0xf08c28, transparent:true, opacity:.26 }));
+      completedGrp = new THREE.Group(); activeGrp = new THREE.Group(); planetOrbit = new THREE.Group();
+      scene.add(starCore, starCorona, completedGrp, activeGrp, planetOrbit);
+
+      orbitTrack = new THREE.Mesh(new THREE.TorusGeometry(1, .004, 6, 96), new THREE.MeshBasicMaterial({ color:0x4b5563, transparent:true, opacity:.45 }));
+      orbitTrack.rotation.x = Math.PI/2; orbitTrack.scale.setScalar(6); scene.add(orbitTrack);
+
+      const pGeo = new THREE.IcosahedronGeometry(.95, 3), pos = pGeo.attributes.position, cols = [];
+      const pal = [0xc5936a, 0x2d3744, 0x317f75, 0xe6dfd3].map(h => new THREE.Color(h));
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i), n = Math.sin(vx*4.2)*Math.cos(vy*4.6)*Math.sin(vz*4), d = 1 + n*.05;
+        pos.setXYZ(i, vx*d, vy*d, vz*d);
+        const c = Math.abs(vy) > .78 ? pal[3] : n > .15 ? pal[0] : n < -.18 ? pal[2] : pal[1]; cols.push(c.r, c.g, c.b);
+      }
+      pGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); pGeo.computeVertexNormals();
+      planetMesh = new THREE.Mesh(pGeo, new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.85, flatShading:true }));
+      planetMesh.position.set(6, 0, 0); planetOrbit.add(planetMesh);
+
+      const bM = new THREE.MeshStandardMaterial({ color:0xf4f1ea, roughness:.4 }), oM = new THREE.MeshBasicMaterial({ color:0xe0521f });
+      for (let i = 0; i < 8; i++) {
+        const v = new THREE.Vector3(Math.cos(i*1.3), Math.sin(i*.7)*.6, Math.sin(i*1.3)).normalize();
+        const pin = new THREE.Mesh(new THREE.BoxGeometry(.09,.16,.09), i%2===0 ? bM : oM);
+        pin.position.copy(v).multiplyScalar(.98); pin.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), v); planetMesh.add(pin);
+      }
+
+      canvas.addEventListener('mousedown', e => { dragging = true; lx = e.clientX; ly = e.clientY; });
+      window.addEventListener('mousemove', e => { if (!dragging || !open) return; yaw += (e.clientX-lx)*.007; pitch = Math.max(-1.35, Math.min(1.35, pitch+(e.clientY-ly)*.007)); lx = e.clientX; ly = e.clientY; });
+      window.addEventListener('mouseup', () => { dragging = false; });
+      canvas.addEventListener('wheel', e => { if (!open) return; e.preventDefault(); const maxZ = Math.max(24, getSphereProgress(state).outerRadius * 6.5); targetDist = Math.max(4.5, Math.min(maxZ, targetDist * (e.deltaY > 0 ? 1.1 : .9))); }, { passive:false });
+       let oTouch = null;
+      canvas.addEventListener('touchstart', e => {
+        if (!open) return; e.preventDefault();
+        if (e.touches.length >= 2) {
+          const a = e.touches[0], b = e.touches[1];
+          oTouch = { pinch:true, dist:Math.hypot(b.clientX-a.clientX, b.clientY-a.clientY) };
+        } else {
+          oTouch = { pinch:false, lx:e.touches[0].clientX, ly:e.touches[0].clientY };
+        }
+      }, { passive:false });
+      canvas.addEventListener('touchmove', e => {
+        if (!open || !oTouch) return; e.preventDefault();
+        if (e.touches.length >= 2) {
+          const a = e.touches[0], b = e.touches[1], d = Math.hypot(b.clientX-a.clientX, b.clientY-a.clientY);
+          if (oTouch.pinch && oTouch.dist > 10 && d > 10) {
+            const maxZ = Math.max(24, getSphereProgress(state).outerRadius * 6.5);
+            targetDist = Math.max(4.5, Math.min(maxZ, targetDist * (oTouch.dist / d)));
+          }
+          oTouch = { pinch:true, dist:d };
+        } else if (!oTouch.pinch) {
+          const f = e.touches[0];
+          yaw += (f.clientX - oTouch.lx) * .008;
+          pitch = Math.max(-1.35, Math.min(1.35, pitch + (f.clientY - oTouch.ly) * .008));
+          oTouch.lx = f.clientX; oTouch.ly = f.clientY;
+        }
+      }, { passive:false });
+      canvas.addEventListener('touchend', () => { oTouch = null; });
+      resize();
+    }
+
+    function buildCompletedLayer(n) {
+      const st = SHELL_STYLES[(n - 1) % SHELL_STYLES.length], R = getLayerRadius(n), g = new THREE.Group();
+      g.userData = { spinY: (n%2===0?-1:1)*(.14/Math.pow(n,.35)), spinZ: (n%3===0?.04:-.025)/Math.pow(n,.3) };
+      const bg = st.geo==='oct' ? new THREE.OctahedronGeometry(R,2) : st.geo==='dod' ? new THREE.DodecahedronGeometry(R,1) : new THREE.IcosahedronGeometry(R,1);
+      g.add(new THREE.LineSegments(new THREE.EdgesGeometry(bg), new THREE.LineBasicMaterial({ color:st.cage, transparent:true, opacity:Math.max(.28,.85-n*.025) })));
+      g.add(new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color:st.panel, transparent:true, opacity:Math.max(.055,.16-n*.006), side:THREE.DoubleSide, depthWrite:false })));
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(R*1.07, Math.min(.12,.032+n*.004), 6, 72), new THREE.MeshBasicMaterial({ color:st.ring, transparent:true, opacity:.72 }));
+      ring.rotation.set(Math.PI/2 + n*.42, n*.65, 0); g.add(ring);
+
+      const sc = Math.min(180, 48 + n*12), pts = [], tilt = (n*.55)%1.4 - .7;
+      for (let i = 0; i < sc; i++) { const a = (i/sc)*Math.PI*2 + n, rr = R + .22 + (i%3)*.1; pts.push(Math.cos(a)*rr, Math.sin(a)*Math.sin(tilt)*rr*.65, Math.sin(a)*rr); }
+      const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      g.add(new THREE.Points(pg, new THREE.PointsMaterial({ color:st.sail, size:Math.min(.26,.11+n*.008) })));
+      return g;
+    }
+
+    function rebuildActiveLayer(n) {
+      while (activeGrp.children.length) activeGrp.remove(activeGrp.children[0]);
+      actNodes.length = actStruts.length = actPanels.length = actSails.length = 0;
+      const st = SHELL_STYLES[(n - 1) % SHELL_STYLES.length], R = getLayerRadius(n), pts = UNIT_PTS.map(v => v.clone().multiplyScalar(R));
+      const nGeo = new THREE.OctahedronGeometry(Math.min(.32, .14 + (n-1)*.015), 0);
+      for (let i = 0; i < 20; i++) {
+        const m = new THREE.Mesh(nGeo, new THREE.MeshStandardMaterial({ color:st.cage, roughness:.3, metalness:.5 }));
+        m.position.copy(pts[i]); activeGrp.add(m); actNodes.push(m);
+      }
+      for (const [i, j] of EDGES) {
+        const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([pts[i], pts[j]]), new THREE.LineBasicMaterial({ color:st.cage, transparent:true, opacity:.85 }));
+        l.userData = { i, j, col: st.cage }; activeGrp.add(l); actStruts.push(l);
+      }
+      for (const [i, j, k] of TRIS) {
+        const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.BufferAttribute(new Float32Array([pts[i].x,pts[i].y,pts[i].z,pts[j].x,pts[j].y,pts[j].z,pts[k].x,pts[k].y,pts[k].z]), 3)); pg.computeVertexNormals();
+        const pm = new THREE.Mesh(pg, new THREE.MeshBasicMaterial({ color:st.panel, transparent:true, opacity:.22, side:THREE.DoubleSide, depthWrite:false }));
+        pm.userData = { i, j, k }; activeGrp.add(pm); actPanels.push(pm);
+      }
+      const sGeo = new THREE.BoxGeometry(.14,.025,.2), sMat = new THREE.MeshBasicMaterial({ color:st.sail });
+      for (let i = 0; i < 60; i++) {
+        const rg = i%3, a = i*.618*Math.PI*2, rr = R + .25 + rg*.16, tilt = rg===0?.28:rg===1?-.45:.72;
+        const sm = new THREE.Mesh(sGeo, sMat); sm.position.set(Math.cos(a)*rr, Math.sin(a)*Math.sin(tilt)*rr*.5, Math.sin(a)*rr); sm.lookAt(0,0,0); sm.visible = false;
+        activeGrp.add(sm); actSails.push(sm);
+      }
+    }
+
+    function syncVisuals() {
+      if (!initialized || !state) return;
+      const sp = getSphereProgress(state);
+      if (sp.completedLayers < builtDone) { while (completedGrp.children.length) completedGrp.remove(completedGrp.children[0]); doneObjs.length = 0; builtDone = 0; }
+      if (builtDone < 0) builtDone = 0;
+      while (builtDone < sp.completedLayers) {
+        const g = buildCompletedLayer(++builtDone); completedGrp.add(g); doneObjs.push(g);
+        if (doneObjs.length > 42) completedGrp.remove(doneObjs.shift());
+      }
+      if (builtAct !== sp.activeLayer) {
+        builtAct = sp.activeLayer; rebuildActiveLayer(sp.activeLayer);
+        const pR = Math.max(6, sp.outerRadius + 3.4); planetMesh.position.set(pR, 0, 0); orbitTrack.scale.setScalar(pR);
+        camera.far = Math.max(450, pR * 12); camera.updateProjectionMatrix();
+        const ideal = Math.max(10.5, sp.outerRadius * 3.1 + 2.5); if (targetDist < ideal * .85) targetDist = ideal;
+      }
+      if (lastN === state.sphere.nodes && lastS === state.sphere.sails) return;
+      lastN = state.sphere.nodes; lastS = state.sphere.sails;
+
+      const st = SHELL_STYLES[(sp.activeLayer - 1) % SHELL_STYLES.length];
+      const nv = Math.min(20, Math.floor((sp.remNodes / sp.reqNodes) * 20)), sv = Math.min(60, Math.floor((sp.remSails / sp.reqSails) * 60));
+      for (let i = 0; i < 20; i++) { actNodes[i].scale.setScalar(i < nv ? 1.15 : .42); actNodes[i].material.color.setHex(i < nv ? st.cage : 0x475569); }
+      for (const l of actStruts) { const b = l.userData.i < nv && l.userData.j < nv, o = l.userData.i < nv || l.userData.j < nv; l.material.color.setHex(b ? l.userData.col : 0x475569); l.material.opacity = b ? .92 : o ? .36 : .14; }
+      for (const p of actPanels) p.visible = p.userData.i < nv && p.userData.j < nv && p.userData.k < nv;
+      for (let i = 0; i < actSails.length; i++) actSails[i].visible = i < sv;
+
+      $('orbLayerTitle').textContent = `СТРОИТСЯ: СЛОЙ ${sp.activeLayer}`; $('orbLayerStyle').textContent = st.name;
+      $('orbLayerSails').textContent = `${fmtNum(sp.remSails)} / ${fmtNum(sp.reqSails)}`; $('orbLayerNodes').textContent = `${fmtNum(sp.remNodes)} / ${fmtNum(sp.reqNodes)}`;
+      $('orbSailBar').style.width = `${Math.min(100,(sp.remSails/sp.reqSails)*100)}%`; $('orbNodeBar').style.width = `${Math.min(100,(sp.remNodes/sp.reqNodes)*100)}%`;
+      $('orbCompleted').textContent = sp.completedLayers; $('orbSails').textContent = fmtNum(state.sphere.sails); $('orbNodes').textContent = fmtNum(state.sphere.nodes);
+      $('orbRadius').textContent = `${sp.outerRadius.toFixed(1)} а.е.`; $('orbMW').textContent = fmtPower(getSphereMW(state)); $('orbBonus').textContent = `+${sp.factoryBonusPct}% скорости`;
+
+      let html = '';
+      if (!sp.completedLayers) html = `<span class="shell-pill" style="color:#f4b942">Слой 1 (${sp.layerPct.toFixed(0)}%)</span>`;
+      else {
+        const s0 = Math.max(1, sp.completedLayers - 11);
+        if (s0 > 1) html += `<span class="shell-pill" style="opacity:.7">Слои 1–${s0-1} ✓</span>`;
+        for (let i = s0; i <= sp.completedLayers; i++) { const hex = '#' + SHELL_STYLES[(i-1)%SHELL_STYLES.length].cage.toString(16).padStart(6,'0'); html += `<span class="shell-pill" style="border-color:${hex};color:${hex}">Слой ${i} ✓</span>`; }
+        html += `<span class="shell-pill" style="border-color:#fff;color:#fff">Слой ${sp.activeLayer} (${sp.layerPct.toFixed(0)}%)</span>`;
+      }
+      $('orbShellTags').innerHTML = html;
+    }
+
+    function spawnArc(isNode) {
+      if (!initialized || !planetMesh || !state) return;
+      const R = getSphereProgress(state).outerRadius, start = new THREE.Vector3(); planetMesh.getWorldPosition(start);
+      const end = UNIT_PTS[Math.floor(Math.random()*20)].clone().multiplyScalar(R).applyQuaternion(activeGrp.quaternion);
+      const mid = start.clone().add(end).multiplyScalar(.5); mid.y += R*.55 + Math.random()*1.5;
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(new THREE.QuadraticBezierCurve3(start,mid,end).getPoints(26)), new THREE.LineBasicMaterial({ color:isNode?0x38bdf8:0xf4b942, transparent:true, opacity:1 }));
+      scene.add(line); arcs.push({ line, life: 1.4 });
+    }
+
+    function resize() { if (!initialized) return; renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+    function render(dt) {
+      if (!open || !initialized) return;
+      syncVisuals(); while (pendingArcs.length) spawnArc(pendingArcs.shift());
+      dist += (targetDist - dist) * Math.min(1, dt * 6);
+      starCore.rotation.y += dt * .15; starCorona.rotation.y -= dt * .08;
+      for (const g of doneObjs) { g.rotation.y += dt * g.userData.spinY; g.rotation.z += dt * g.userData.spinZ; }
+      activeGrp.rotation.y += dt * .11; planetOrbit.rotation.y += dt * .12; planetMesh.rotation.y += dt * .45;
+      camera.position.set(Math.cos(pitch)*Math.cos(yaw)*dist, Math.sin(pitch)*dist, Math.cos(pitch)*Math.sin(yaw)*dist); camera.lookAt(0,0,0);
+      for (let i = arcs.length - 1; i >= 0; i--) {
+        const a = arcs[i]; a.life -= dt * .85; a.line.material.opacity = Math.max(0, a.life);
+        if (a.life <= 0) { scene.remove(a.line); a.line.geometry.dispose(); arcs.splice(i, 1); }
+      }
+      renderer.render(scene, camera);
+    }
+
+    return {
+      init, resize, render,
+      fitCamera: () => { if (state) targetDist = Math.max(10.5, getSphereProgress(state).outerRadius * 3.25 + 2.8); },
+      setOpen: v => { open = v; if (v) { init(); resize(); lastN = -1; syncVisuals(); } },
+      isOpen: () => open,
+      queueArc: isNode => { if (open && pendingArcs.length < 14) pendingArcs.push(isNode); },
+      testVolley: () => { if (!initialized) init(); spawnArc(false); spawnArc(true); spawnArc(false); sfx.rail(); },
+      forceResync: () => { lastN = builtAct = builtDone = -1; }
+    };
+  })();
+
+  // =========================================================================
+  // 8. BUILDING PLACEMENT, BLUEPRINTS & INPUT
+  // =========================================================================
+  function getBPBounds(bp) { let w = 0, h = 0; for (const t of bp.tiles) { if (t.dx > w) w = t.dx; if (t.dy > h) h = t.dy; } return { w: w+1, h: h+1 }; }
+  function getRotatedBP(bp, rot) {
+    const { w, h } = getBPBounds(bp), r = ((rot % 4) + 4) % 4;
+    return bp.tiles.map(t => {
+      const nx = r===1 ? h-1-t.dy : r===2 ? w-1-t.dx : r===3 ? t.dy : t.dx;
+      const ny = r===1 ? t.dx : r===2 ? h-1-t.dy : r===3 ? w-1-t.dx : t.dy;
+      return { ...t, dx: nx, dy: ny, dir: BUILDINGS[t.type]?.rotatable ? ((t.dir||0) + r) % 4 : 0 };
+    });
+  }
+  function getBPCost(bp) { const c = {}; for (const t of bp.tiles) for (const [k,v] of Object.entries(BUILDINGS[t.type]?.cost||{})) c[k] = (c[k]||0) + v; return c; }
+  function isBPTileValid(gx, gy, t) {
+    if (!state || gx < 0 || gy < 0 || gx >= MAP_SIZE || gy >= MAP_SIZE) return false;
+    const d = BUILDINGS[t.type]; return Boolean(d && !state.buildings[gy][gx] && ((adminMode && adminOpts.freeBuild) || !d.techReq || state.techs[d.techReq]));
+  }
+
+  function stampBlueprint(ox, oy) {
+    if (!state || !activeBlueprint) return;
+    const tiles = getRotatedBP(activeBlueprint, bpRotation), free = adminMode && adminOpts.freeBuild;
+    if (!tiles.every(t => isBPTileValid(ox+t.dx, oy+t.dy, t))) { showToast('Нужно свободное место и изученные технологии (или Песочница [F9]).', true); sfx.err(); return; }
+    const cost = getBPCost(activeBlueprint);
+    if (!canAfford(cost)) { showToast('Не хватает ресурсов на складе Хаба [C]!', true); sfx.err(); return; }
+    payCost(cost);
+    const batch = [];
+    for (const t of tiles) {
+      const gx = ox+t.dx, gy = oy+t.dy, b = makeBuilding(t.type, gx, gy, t.dir);
+      if (t.type === 'miner') b.minerOre = t.oreHint || t.minerOre || 'iron_ore';
+      if (t.type === 'assembler' && t.recipe) b.recipe = t.recipe;
+      if (t.type === 'drone_tower') { if (t.droneMode) b.droneMode = t.droneMode; if (t.droneItem) b.droneItem = t.droneItem; }
+      setTile(gx, gy, b); main3D.syncTileMesh(gx, gy);
+      batch.push({ kind:'place', x:gx, y:gy, costPaid: free ? {} : BUILDINGS[t.type].cost });
+    }
+    undoStack.push({ kind:'batch', actions:batch }); sfx.ok();
+    showToast(`Чертёж установлен: ${activeBlueprint.name} (${tiles.length} модулей)`);
+    updateHUD(); renderContextCard();
+  }
+
+  function canPlace(tx, ty, type, dragBelt = false) {
+    if (!state || tx < 0 || ty < 0 || tx >= MAP_SIZE || ty >= MAP_SIZE) return false;
+    const d = BUILDINGS[type]; if (!d || (!(adminMode && adminOpts.freeBuild) && d.techReq && !state.techs[d.techReq])) return false;
+    const ex = state.buildings[ty][tx];
+    return !ex || (type === 'belt' && (ex.type === 'belt' || (dragBelt && ex.type === 'bridge')));
+  }
+
+  function placeAt(tx, ty, type, dir, silent = false, dragBelt = false) {
+    if (!state || !BUILDINGS[type] || tx < 0 || ty < 0 || tx >= MAP_SIZE || ty >= MAP_SIZE) return false;
+    const ex = state.buildings[ty][tx];
+    if (dragBelt && type === 'belt' && ex?.type === 'belt') {
+      if ((ex.dir % 2) !== (dir % 2)) {
+        if (canAfford({ iron_ingot: 2 })) { payCost({ iron_ingot: 2 }); setTile(tx, ty, makeBuilding('bridge', tx, ty, 0)); main3D.syncTileMesh(tx, ty); sfx.build(); return true; }
+      }
+      if (ex.dir !== dir) { ex.dir = dir; main3D.syncTileMesh(tx, ty); }
+      return true;
+    }
+    if (dragBelt && type === 'belt' && ex?.type === 'bridge') return true;
+    if (!canPlace(tx, ty, type, dragBelt)) { if (!silent) sfx.err(); return false; }
+    const d = BUILDINGS[type];
+    if (!canAfford(d.cost)) { if (!silent) { showToast('Не хватает ресурсов в Хабе.', true); sfx.err(); } return false; }
+    payCost(d.cost); setTile(tx, ty, makeBuilding(type, tx, ty, dir)); main3D.syncTileMesh(tx, ty);
+    undoStack.push({ kind:'place', x:tx, y:ty, costPaid:(adminMode && adminOpts.freeBuild) ? {} : d.cost });
+    sfx.build(); updateHUD(); renderContextCard(); return true;
+  }
+
+  function demolishAt(tx, ty, recUndo = true) {
+    if (!state || tx < 0 || ty < 0 || tx >= MAP_SIZE || ty >= MAP_SIZE) return;
+    const b = state.buildings[ty][tx]; if (!b || b.type === 'hub' || b.type === 'hub_part') return;
+    const prev = JSON.parse(JSON.stringify(b));
+    refundCost(BUILDINGS[b.type]?.cost);
+    if (b.item) state.inventory[b.item] = (state.inventory[b.item]||0) + 1;
+    if (b.storeItem && b.storeQty > 0) state.inventory[b.storeItem] = (state.inventory[b.storeItem]||0) + b.storeQty;
+    setTile(tx, ty, null); main3D.syncTileMesh(tx, ty);
+    if (recUndo) undoStack.push({ kind:'del', x:tx, y:ty, prev });
+    if (inspectedTile?.x === tx && inspectedTile?.y === ty) closeInspector();
+    sfx.del(); updateHUD(); renderContextCard();
+  }
+
+  const mainCanvas = $('mainCanvas');
+  let orbitDrag = false, panDrag = false, buildDrag = false, lx = 0, ly = 0, downPt = null, lastTile = null, hoverTile = { tx:-1, ty:-1 };
+  const keys = {};
+
+  mainCanvas.addEventListener('contextmenu', e => e.preventDefault());
+  mainCanvas.addEventListener('mousedown', e => {
+    if (!state || cad2D.isOpen() || orbit3D.isOpen()) return;
+    sfx.init(); downPt = { x:e.clientX, y:e.clientY }; lx = e.clientX; ly = e.clientY;
+    if (e.button === 2) { orbitDrag = true; return; }
+    if (e.button === 1) { panDrag = true; return; }
+    if (e.button !== 0) return;
+    const t = main3D.pickTileFromEvent(e);
+    if (selectedTool === 'blueprint' && activeBlueprint) { stampBlueprint(t.tx, t.ty); return; }
+    if (selectedTool === 'demolish') { buildDrag = true; demolishAt(t.tx, t.ty); return; }
+    if (selectedTool && BUILDINGS[selectedTool]) { buildDrag = true; lastTile = t; placeAt(t.tx, t.ty, selectedTool, selectedDir); return; }
+    const b = getBuildingAt(t.tx, t.ty);
+    if (b) { if (b.type === 'hub') { openModal('craftModal'); sfx.click(); } else { inspectedTile = { x:b.x, y:b.y }; renderInspector(); sfx.click(); } }
+    else closeInspector();
+  });
+
+  window.addEventListener('mousemove', e => {
+    if (!state || cad2D.isOpen() || orbit3D.isOpen()) return;
+    if (orbitDrag) { main3D.orbit((e.clientX - lx) * .008); lx = e.clientX; ly = e.clientY; return; }
+    if (panDrag) { main3D.pan(-(e.clientX - lx)*.04, (e.clientY - ly)*.04); lx = e.clientX; ly = e.clientY; return; }
+    const t = main3D.pickTileFromEvent(e); hoverTile = t;
+    main3D.updateGhost(t.tx, t.ty); updateTooltip(e.clientX, e.clientY, t.tx, t.ty);
+    if (buildDrag && (!lastTile || t.tx !== lastTile.tx || t.ty !== lastTile.ty)) {
+      if (selectedTool === 'demolish') demolishAt(t.tx, t.ty);
+      else if (selectedTool === 'belt' && lastTile) {
+        const dx = t.tx - lastTile.tx, dy = t.ty - lastTile.ty;
+        const d = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3); selectedDir = d;
+        const prev = state.buildings[lastTile.ty]?.[lastTile.tx];
+        if (prev?.type === 'belt') { prev.dir = d; main3D.syncTileMesh(lastTile.tx, lastTile.ty); }
+        placeAt(t.tx, t.ty, 'belt', d, true, true);
+      } else if (selectedTool && BUILDINGS[selectedTool]) placeAt(t.tx, t.ty, selectedTool, selectedDir, true, false);
+      lastTile = t;
+    }
+  });
+
+  window.addEventListener('mouseup', e => {
+    if (orbitDrag && downPt && Math.hypot(e.clientX - downPt.x, e.clientY - downPt.y) < 5) {
+      if (selectedTool) selectTool(null); else { const t = main3D.pickTileFromEvent(e); demolishAt(t.tx, t.ty); }
+    }
+    orbitDrag = panDrag = buildDrag = false; lastTile = downPt = null;
+  });
+
+  mainCanvas.addEventListener('wheel', e => { if (!cad2D.isOpen() && !orbit3D.isOpen()) { e.preventDefault(); main3D.zoomBy(e.deltaY < 0 ? 1.1 : .91); } }, { passive:false });
+   // --- Mobile Touch Controls (1-finger pan/build, 2-finger pinch-zoom + pan + twist-orbit) ---
+  let isTouchDevice = false;
+  let tState = null; // { mode:'pan'|'build'|'bp'|'pinch', sx, sy, lx, ly, moved, dist, ang, lastT }
+  const touchPair = e => {
+    const a = e.touches[0], b = e.touches[1];
+    return {
+      mx: (a.clientX + b.clientX) / 2, my: (a.clientY + b.clientY) / 2,
+      dist: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY),
+      ang: Math.atan2(b.clientY - a.clientY, b.clientX - a.clientX)
+    };
+  };
+
+  mainCanvas.addEventListener('touchstart', e => {
+    if (!state || cad2D.isOpen() || orbit3D.isOpen()) return;
+    isTouchDevice = true; e.preventDefault(); sfx.init();
+    if (e.touches.length >= 2) {
+      const p = touchPair(e);
+      tState = { mode:'pinch', lx:p.mx, ly:p.my, dist:p.dist, ang:p.ang, moved:true };
+      return;
+    }
+    const f = e.touches[0], t = main3D.pickTileFromEvent(f);
+    hoverTile = t; main3D.updateGhost(t.tx, t.ty);
+
+    if (selectedTool === 'blueprint' && activeBlueprint) {
+      tState = { mode:'bp', sx:f.clientX, sy:f.clientY, lx:f.clientX, ly:f.clientY, moved:false };
+    } else if (selectedTool === 'demolish' || (selectedTool && BUILDINGS[selectedTool])) {
+      tState = { mode:'build', sx:f.clientX, sy:f.clientY, lx:f.clientX, ly:f.clientY, moved:false, lastT:t };
+      if (selectedTool === 'demolish') demolishAt(t.tx, t.ty);
+      else placeAt(t.tx, t.ty, selectedTool, selectedDir, false, false);
+    } else {
+      tState = { mode:'pan', sx:f.clientX, sy:f.clientY, lx:f.clientX, ly:f.clientY, moved:false };
+    }
+  }, { passive:false });
+
+  mainCanvas.addEventListener('touchmove', e => {
+    if (!state || !tState || cad2D.isOpen() || orbit3D.isOpen()) return;
+    e.preventDefault();
+    if (e.touches.length >= 2) {
+      const p = touchPair(e);
+      if (tState.mode !== 'pinch') { tState = { mode:'pinch', lx:p.mx, ly:p.my, dist:p.dist, ang:p.ang, moved:true }; return; }
+      main3D.panScreen(p.mx - tState.lx, p.my - tState.ly);
+      if (tState.dist > 15 && p.dist > 15) main3D.zoomBy(p.dist / tState.dist);
+      let dAng = p.ang - tState.ang;
+      if (dAng > Math.PI) dAng -= Math.PI * 2;
+      if (dAng < -Math.PI) dAng += Math.PI * 2;
+      if (Math.abs(dAng) > 0.015 && Math.abs(dAng) < 0.5) main3D.orbit(-dAng);
+      tState.lx = p.mx; tState.ly = p.my; tState.dist = p.dist; tState.ang = p.ang;
+      return;
+    }
+    const f = e.touches[0];
+    if (Math.hypot(f.clientX - tState.sx, f.clientY - tState.sy) > 8) tState.moved = true;
+
+    if (tState.mode === 'pan') {
+      main3D.panScreen(f.clientX - tState.lx, f.clientY - tState.ly);
+      tState.lx = f.clientX; tState.ly = f.clientY;
+    } else if (tState.mode === 'bp') {
+      const t = main3D.pickTileFromEvent(f);
+      hoverTile = t; main3D.updateGhost(t.tx, t.ty);
+    } else if (tState.mode === 'build') {
+      const t = main3D.pickTileFromEvent(f);
+      hoverTile = t; main3D.updateGhost(t.tx, t.ty);
+      if (!tState.lastT || t.tx !== tState.lastT.tx || t.ty !== tState.lastT.ty) {
+        if (selectedTool === 'demolish') demolishAt(t.tx, t.ty);
+        else if (selectedTool === 'belt' && tState.lastT) {
+          const dx = t.tx - tState.lastT.tx, dy = t.ty - tState.lastT.ty;
+          const d = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3); selectedDir = d;
+          const prev = state.buildings[tState.lastT.ty]?.[tState.lastT.tx];
+          if (prev?.type === 'belt') { prev.dir = d; main3D.syncTileMesh(tState.lastT.tx, tState.lastT.ty); }
+          placeAt(t.tx, t.ty, 'belt', d, true, true);
+        } else if (selectedTool && BUILDINGS[selectedTool]) placeAt(t.tx, t.ty, selectedTool, selectedDir, true, false);
+        tState.lastT = t;
+      }
+    }
+  }, { passive:false });
+
+  mainCanvas.addEventListener('touchend', e => {
+    if (!tState) return;
+    if (e.touches.length === 0) {
+      if (tState.mode === 'pan' && !tState.moved) {
+        const f = e.changedTouches[0], t = main3D.pickTileFromEvent(f), b = getBuildingAt(t.tx, t.ty);
+        if (b) {
+          $('leftColClose')?.(); // не нужен, закроем ниже через classList
+          document.querySelector('.left-col')?.classList.remove('mob-open');
+          if (b.type === 'hub') { openModal('craftModal'); sfx.click(); }
+          else { inspectedTile = { x:b.x, y:b.y }; renderInspector(); sfx.click(); }
+        } else closeInspector();
+      }
+      tState = null;
+    } else if (e.touches.length === 1 && tState.mode === 'pinch') {
+      // После отпускания одного пальца из пинча — не строить случайно, перейти в pan
+      const f = e.touches[0];
+      tState = { mode:'pan', sx:f.clientX, sy:f.clientY, lx:f.clientX, ly:f.clientY, moved:true };
+    }
+  });
+  window.addEventListener('keydown', e => {
+    if (!state || e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    const k = e.key.toLowerCase(); keys[k] = true;
+    if ((e.ctrlKey || e.metaKey) && (k === 'z' || k === 'я')) { e.preventDefault(); undoAction(); return; }
+    if (k === 'tab') { e.preventDefault(); toggleCameraMode(); return; }
+    if (k === 'escape') { if (cad2D.isOpen()) closeCadEditor(); else if (orbit3D.isOpen()) closeOrbit3D(); else { closeAllModals(); selectTool(null); closeInspector(); } return; }
+    if (k === 'f9') { e.preventDefault(); openModal('adminModal'); return; }
+    if (k === 'p' || k === 'з') { cad2D.isOpen() ? closeCadEditor() : openCadEditor(); return; }
+    if (k === 'v' || k === 'м') { orbit3D.isOpen() ? closeOrbit3D() : openOrbit3D(); return; }
+    if (k === 't' || k === 'е') { openModal('techModal'); return; }
+    if (k === 'c' || k === 'с') { openModal('craftModal'); return; }
+    if (k === ' ') { e.preventDefault(); togglePause(); return; }
+    if (k === 'r' || k === 'к') { cad2D.isOpen() ? cad2D.rotate() : rotateSelection(); return; }
+    if (cad2D.isOpen() || orbit3D.isOpen()) return;
+    if (k === 'x' || k === 'ч') { selectTool(selectedTool === 'demolish' ? null : 'demolish'); return; }
+    for (const id of BUILDING_ORDER) if (BUILDINGS[id].key === k) { selectTool(id); return; }
+  });
+  window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+  // =========================================================================
+  // 9. UI RENDERERS (DOCK, CONTEXT CARD, HUD, INSPECTOR, MODALS)
+  // =========================================================================
+  function renderHotbar() {
+    if (!state) return;
+    $('hotbar').innerHTML =
+      `<button class="dock-slot ${selectedTool===null?'active':''}" onclick="selectTool(null)" onmouseenter="hoverDock(null)" onmouseleave="hoverDock(null)">${uiIcon('inspect')}<span class="lbl">Курсор</span><span class="k">ESC</span></button>` +
+      BUILDING_ORDER.map(id => {
+        const d = BUILDINGS[id], locked = d.techReq && !state.techs[d.techReq] && !(adminMode && adminOpts.freeBuild);
+        return `<button class="dock-slot cat-${d.cat} ${selectedTool===id?'active':''} ${locked?'locked':''}" onclick="selectTool('${id}')" onmouseenter="hoverDock('${id}')" onmouseleave="hoverDock(null)" title="${d.name}: ${d.flow}">${uiIcon(id)}<span class="lbl">${d.shortName}</span><span class="k">${d.key.toUpperCase()}</span></button>`;
+      }).join('') +
+      `<button class="dock-slot danger ${selectedTool==='demolish'?'active':''}" onclick="selectTool('demolish')" onmouseenter="hoverDock('demolish')" onmouseleave="hoverDock(null)">${uiIcon('demolish')}<span class="lbl">Снести</span><span class="k">X</span></button>`;
+    renderContextCard();
+  }
+
+  const renderCostTags = cost => (adminMode && adminOpts.freeBuild)
+    ? `<span class="pill pur">Бесплатно (Песочница)</span>`
+    : Object.entries(cost||{}).map(([k,v]) => { const hv = state?.inventory[k]||0; return `<span class="pill mono ${hv>=v?'ok':'no'}">${itemIcon(k,14)}${ITEMS[k].short}: ${v} <span style="opacity:.65">(${hv})</span></span>`; }).join('');
+
+  function renderContextCard() {
+    if (!state) return;
+    const id = hoveredDockTool || selectedTool;
+    const ctrl = `<div class="row" style="gap:4px;flex-shrink:0"><button class="btn sm mob-only" onclick="orbitStep(-1)" title="Повернуть камеру влево">⟲</button><button class="btn sm mob-only" onclick="orbitStep(1)" title="Повернуть камеру вправо">⟳</button><button class="btn sm" onclick="rotateSelection()">Поворот</button><button class="btn sm" onclick="undoAction()">Отмена</button><button class="btn sm" onclick="saveGame(true)">Сохр.</button></div>`;
+    let left = '';
+    if (id === 'blueprint' && activeBlueprint) {
+      left = `<div class="col" style="gap:4px"><div class="row"><strong style="font-size:13px;color:var(--cob)">3D-чертёж: ${activeBlueprint.name}</strong><span class="pill">${activeBlueprint.tiles.length} мод. · ${bpRotation*90}°</span><button class="btn sm em" onclick="stampHoverBlueprint()">Поставить ✓</button><button class="btn sm saf" onclick="selectTool(null)">✕</button></div><div class="row" style="gap:5px">${renderCostTags(getBPCost(activeBlueprint))}</div></div>`;
+    } else if (id === 'demolish') {
+      left = `<div class="row"><strong style="color:var(--saf)">Режим сноса</strong><span class="pill">ЛКМ по зданию — удалить и вернуть 100% ресурсов</span></div>`;
+    } else if (id && BUILDINGS[id]) {
+      const d = BUILDINGS[id], locked = d.techReq && !state.techs[d.techReq] && !(adminMode && adminOpts.freeBuild);
+      const pB = d.power < 0 ? `<span class="pill ok">+${-d.power} МВт</span>` : d.power > 0 ? `<span class="pill no">-${d.power} МВт</span>` : `<span class="pill">0 МВт</span>`;
+      const mPick = id === 'miner' ? `<div class="row" style="gap:5px;margin-top:2px"><span style="font-size:11px;font-weight:700">Ресурс бура:</span>${MINER_ORES.map(o=>`<button class="ore-btn ${selectedMinerOre===o?'active':''}" onclick="setSelectedMinerOre('${o}')">${itemIcon(o,14)}<span>${ITEMS[o].tag}</span></button>`).join('')}</div>` : '';
+      left = `<div class="col" style="gap:4px;min-width:0"><div class="row"><strong style="font-size:13.5px">${d.name}</strong><span class="pill">${d.flow}</span>${pB}${d.rotatable?`<span class="pill">Выход: ${DIRS[selectedDir].arrow} ${DIRS[selectedDir].name}</span>`:''}${locked?`<span class="pill no">Нужна технология [T]</span>`:''}</div>${mPick}<div class="row"><span style="font-size:11.5px;color:var(--mut)">${d.desc}</span>${renderCostTags(d.cost)}</div></div>`;
+    } else {
+      left = `<div class="row" style="font-size:12px"><strong>Режим осмотра (Плато ${MAP_SIZE}×${MAP_SIZE})</strong><span class="pill">Клик по зданию — настройка</span><span class="pill">Клик по Хабу — Крафт</span><span style="color:var(--mut);font-size:11.5px">WASD камера · Колесо зум · Q/E поворот</span></div>`;
+    }
+    $('contextCard').innerHTML = left + ctrl;
+  }
+
+  function updateHUD() {
+    if (!state) return;
+    const low = state.power.ratio < .99;
+    $('hudPower').textContent = `${fmtPower(state.power.produced)} / ${fmtPower(state.power.consumed)}`;
+    $('hudPower').className = 'np-val ' + (low ? 'warn' : 'ok');
+    $('hudPowerTag').textContent = low ? '(НЕХВАТКА!)' : '(НОРМА)';
+    $('hudPowerTag').style.color = low ? 'var(--saf)' : 'var(--em)';
+    $('hudPowerBar').style.width = `${state.power.produced > 0 ? Math.min(100, (state.power.consumed / state.power.produced) * 100) : 100}%`;
+    $('hudPowerBar').className = 'mini-bar-fill' + (low ? ' warn' : '');
+
+    $('hudSci').textContent = `${fmtNum(state.science)} очков`;
+    $('hudTechBadge').style.display = TECHS.some(t => !state.techs[t.id] && state.science >= t.cost) ? 'inline-flex' : 'none';
+
+    const sp = getSphereProgress(state);
+    $('hudSphereLayer').textContent = `СЛОЙ ${sp.activeLayer}` + (sp.completedLayers ? ` (${sp.completedLayers}✓)` : '');
+    $('hudSphere').textContent = `${sp.layerPct.toFixed(0)}% · ${fmtPower(getSphereMW(state))}`;
+    $('hudSphereBar').style.width = `${sp.layerPct}%`;
+
+    if (state.missionIndex < MISSIONS.length) {
+      const m = MISSIONS[state.missionIndex];
+      $('missionPhase').textContent = `ЭТАП ${m.phase} ИЗ 5`; $('missionTitle').textContent = m.title; $('missionDesc').textContent = m.desc;
+      $('missionChecks').innerHTML = m.checks.map(c => { const ok = c.fn(state); return `<div class="row" style="color:${ok?'var(--em)':'var(--ink)'};text-decoration:${ok?'line-through':'none'};font-weight:${ok?600:500}"><span class="mono" style="font-weight:700">${ok?'✓':'○'}</span><span>${c.label}${c.p?` <b>(${c.p(state)})</b>`:''}</span></div>`; }).join('');
+    } else {
+      $('missionPhase').textContent = 'БЕСКОНЕЧНАЯ ЭКСПАНСИЯ'; $('missionTitle').textContent = `Сфера Дайсона · Слой ${sp.activeLayer}`;
+      $('missionDesc').textContent = `Завершено слоёв: ${sp.completedLayers}. Каждый новый слой ускоряет завод на +25%!`;
+      $('missionChecks').innerHTML = `<div style="color:var(--em);font-weight:700">Мощность: ${fmtPower(getSphereMW(state))}</div><div style="color:var(--cob);font-weight:700">Бонус: +${sp.factoryBonusPct}%</div><div style="color:var(--mut)">До Слоя ${sp.activeLayer+1}: Паруса ${fmtNum(sp.remSails)}/${fmtNum(sp.reqSails)}, Узлы ${fmtNum(sp.remNodes)}/${fmtNum(sp.reqNodes)}</div>`;
+    }
+
+    const qKeys = ['iron_ingot','copper_ingot','silicon_crystal','titanium_ingot','frame','circuit','solar_cell','solar_sail','sphere_node','coal'];
+    $('quickInv').innerHTML = qKeys.map(k => `<div class="inv-chip" title="${ITEMS[k].name}"><span class="row" style="gap:5px;flex-wrap:nowrap;min-width:0;overflow:hidden">${itemIcon(k,16)}<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ITEMS[k].short}</span></span><b class="mono">${fmtNum(state.inventory[k]||0)}</b></div>`).join('');
+
+    // Do NOT clobber Inspector while a dropdown <select> is focused!
+    if (inspectedTile && document.activeElement?.tagName !== 'SELECT') renderInspector();
+  }
+
+  function renderInspector() {
+    const card = $('inspectorCard');
+    if (!inspectedTile || !state) { card.style.display = 'none'; return; }
+    const b = getBuildingAt(inspectedTile.x, inspectedTile.y);
+    if (!b || !BUILDINGS[b.type]) { card.style.display = 'none'; inspectedTile = null; return; }
+    const d = BUILDINGS[b.type]; card.style.display = 'block';
+    $('inspTitle').textContent = `${d.name.toUpperCase()} (${d.catName})`;
+    let h = `<div style="font-size:12px;color:var(--em);font-weight:700">➔ ${d.flow}</div><div style="font-size:11.5px;color:var(--mut);line-height:1.4">${d.desc}</div>`;
+    if (b.boosted) h += `<div style="font-size:11px;color:var(--cob);font-weight:700;background:#e6f2fa;padding:4px 7px;border-radius:4px">Усилено Маяком (+60%)</div>`;
+
+    if (b.type === 'miner') {
+      h += `<div class="np-lbl">ДОБЫВАЕМЫЙ РЕСУРС:</div>` + MINER_ORES.map(o => `<button class="btn ${(b.minerOre||'iron_ore')===o?'pri':''}" style="justify-content:flex-start;padding:6px 9px" onclick="setMinerOreAt(${b.x},${b.y},'${o}')">${itemIcon(o,18)}<span>${ITEMS[o].name}</span></button>`).join('');
+    } else if (b.type === 'assembler') {
+      h += `<div class="np-lbl">РЕЦЕПТ СБОРКИ:</div>` + Object.values(RECIPES).map(r => `<button class="btn ${b.recipe===r.id?'pri':''}" style="justify-content:space-between;font-size:11.5px;padding:6px 9px" onclick="setAsmRecipe(${b.x},${b.y},'${r.id}')"><span class="row">${itemIcon(r.out,17)}<span>${ITEMS[r.out].name}</span></span><span style="font-size:10px;opacity:.75">${Object.entries(r.in).map(([k,v])=>`${v} ${ITEMS[k].short}`).join(' + ')}</span></button>`).join('');
+    } else if (b.type === 'storage') {
+      h += `<div class="row">На складе: ${b.storeItem?itemIcon(b.storeItem,16):''} <b>${b.storeItem?ITEMS[b.storeItem].name:'Пусто'} (${b.storeQty}/200)</b></div>` + (b.storeQty > 0 ? `<button class="btn pri" onclick="collectSilo(${b.x},${b.y})">Забрать всё в Хаб</button>` : '');
+    } else if (b.type === 'drone_tower') {
+      h += `<div class="g2"><button class="btn sm ${b.droneMode==='supply'?'pri':''}" onclick="setDroneMode(${b.x},${b.y},'supply')">Отдавать</button><button class="btn sm ${b.droneMode==='demand'?'saf':''}" onclick="setDroneMode(${b.x},${b.y},'demand')">Принимать</button></div><div class="row" style="font-size:11.5px">Запас: <b>${b.droneStock}/60</b> · ${itemIcon(b.droneItem,15)} Груз:</div><select class="cad-sel" onchange="setDroneItem(${b.x},${b.y},this.value)">${Object.values(ITEMS).map(it=>`<option value="${it.id}" ${b.droneItem===it.id?'selected':''}>${it.name}</option>`).join('')}</select>`;
+    } else if (b.type === 'railgun') {
+      h += `<div class="row">Заряжено: ${itemIcon('solar_sail',15)} <b>${b.inputs.solar_sail||0}</b> · ${itemIcon('sphere_node',15)} <b>${b.inputs.sphere_node||0}</b></div><div class="g2"><button class="btn sm" onclick="loadB(${b.x},${b.y},'solar_sail')">${itemIcon('solar_sail',14)} +2 Паруса</button><button class="btn sm" onclick="loadB(${b.x},${b.y},'sphere_node')">${itemIcon('sphere_node',14)} +2 Узла</button></div>`;
+    } else if (b.type === 'generator') {
+      h += `<div class="row">${itemIcon('coal',15)} Уголь: <b>${b.inputs.coal||0}</b> (${b.fuel.toFixed(1)}с)</div><button class="btn sm" onclick="loadB(${b.x},${b.y},'coal')">+5 Угля из Хаба</button>`;
+    } else if (b.type === 'lab') {
+      h += `<div class="row">${itemIcon('science_cube',15)} Матриц: <b>${b.inputs.science_cube||0}</b></div><button class="btn sm" onclick="loadB(${b.x},${b.y},'science_cube')">+2 Матрицы</button>`;
+    }
+    h += `<div class="row" style="margin-top:4px">${d.rotatable?`<button class="btn" style="flex:1" onclick="rotAt(${b.x},${b.y})">Повернуть (${DIRS[b.dir].arrow})</button>`:''}<button class="btn saf" style="flex:1" onclick="demolishAt(${b.x},${b.y})">Снести</button></div>`;
+    $('inspBody').innerHTML = h;
+  }
+
+  function updateTooltip(mx, my, tx, ty) {
+    const tip = $('tooltip'), b = getBuildingAt(tx, ty);
+    if (!b) { tip.style.display = 'none'; return; }
+    const lines = [];
+    if (b.type === 'hub') lines.push('<b>Центральный Хаб (3×3)</b><br>Нажмите, чтобы открыть Склад и Крафт');
+    else {
+      const d = BUILDINGS[b.type];
+      lines.push(`<b>${d.name}</b>${b.boosted?' <span style="color:#38bdf8">[+60%]</span>':''}`);
+      if (b.type === 'miner') { const o = b.minerOre||'iron_ore'; lines.push(`<span class="row" style="gap:4px">Добывает: ${itemIcon(o,14)} ${ITEMS[o].name}</span>`); }
+      if (b.type === 'assembler' && RECIPES[b.recipe]) { const o = RECIPES[b.recipe].out; lines.push(`<span class="row" style="gap:4px">Собирает: ${itemIcon(o,14)} ${ITEMS[o].name}</span>`); }
+      if (b.type === 'storage' && b.storeItem) lines.push(`Внутри: ${ITEMS[b.storeItem].name} (${b.storeQty}/200)`);
+      if (b.type === 'drone_tower') lines.push(`${b.droneMode==='supply'?'Отдаёт':'Принимает'}: ${ITEMS[b.droneItem].name} (${b.droneStock})`);
+      if (d.rotatable) lines.push(`Выход: ${DIRS[b.dir].arrow} ${DIRS[b.dir].name}`);
+    }
+    tip.innerHTML = lines.join('<br>'); tip.style.display = 'block';
+    tip.style.left = Math.min(innerWidth - 275, mx + 14) + 'px'; tip.style.top = Math.min(innerHeight - 85, my + 14) + 'px';
+  }
+
+  function renderTechModal() {
+    $('techSciAmt').textContent = fmtNum(state.science);
+    $('techGrid').innerHTML = TECHS.map(t => {
+      const done = Boolean(state.techs[t.id]), ok = state.science >= t.cost;
+      return `<div class="subcard ${done?'done':''}"><div><div class="sb" style="font-weight:700;font-size:13px"><span>${t.name}</span><span class="mono" style="font-size:11px;color:${done?'var(--em)':'var(--cob)'}">${done?'Изучено ✓':t.cost+' науки'}</span></div><div style="font-size:12px;color:var(--mut);margin-top:6px;line-height:1.45">${t.desc}</div></div>${done?'':`<button class="btn ${ok?'em':''}" onclick="unlockTech('${t.id}')">${ok?'Изучить сейчас':'Нужно ещё '+(t.cost-state.science)+' науки'}</button>`}</div>`;
+    }).join('');
+  }
+
+  function renderCraftModal() {
+    $('craftInvGrid').innerHTML = Object.values(ITEMS).map(it => `<div class="inv-chip" style="padding:7px 9px"><span class="row" style="gap:7px">${itemIcon(it.id,18)}<span>${it.name}</span></span><b class="mono">${fmtNum(state.inventory[it.id]||0)}</b></div>`).join('');
+    const list = [...Object.entries(SMELT_MAP).map(([o,out]) => ({ out, in:{ [o]:1 } })), ...Object.values(RECIPES).map(r => ({ out:r.out, in:r.in }))];
+    $('craftRecGrid').innerHTML = list.map(h => {
+      const req = Object.entries(h.in).map(([k,v]) => `<span class="row" style="gap:3px">${itemIcon(k,13)} ${v} ${ITEMS[k].short}</span>`).join(' + ');
+      const j = JSON.stringify(h.in).replace(/"/g, '&quot;');
+      return `<div class="subcard" style="flex-direction:row;align-items:center;padding:8px 10px"><div class="row" style="gap:8px;min-width:0">${itemIcon(h.out,24)}<div><div style="font-weight:700;font-size:12.5px">${ITEMS[h.out].name}</div><div class="row" style="font-size:11px;color:var(--mut);gap:4px">${req}</div></div></div><div class="row" style="gap:5px;flex-shrink:0"><button class="btn sm" onclick="handCraft('${h.out}',${j},1)">+1</button><button class="btn sm ${canAfford(h.in)?'pri':''}" onclick="handCraft('${h.out}',${j},5)">+5</button></div></div>`;
+    }).join('');
+  }
+
+  function renderAdminModal() {
+    const sp = getSphereProgress(state);
+    $('adminBody').innerHTML = `
+      <div class="subcard" style="flex-direction:row;align-items:center;justify-content:space-between;background:${adminMode?'#f2e8fc':'var(--card)'};border-color:${adminMode?'var(--pur)':'var(--ink)'}">
+        <div><div style="font-weight:700;font-size:14.5px">Режим Песочницы: ${adminMode?'ВКЛЮЧЁН':'ВЫКЛЮЧЕН'}</div><div style="font-size:12px;color:var(--mut)">Бесплатная стройка и чертежи, бесконечная энергия и скорость 10×.</div></div>
+        <button class="btn ${adminMode?'saf':'adm'}" onclick="toggleAdminMode()">${adminMode?'Выключить':'Включить'}</button>
+      </div>
+      <div class="g2">
+        <button class="btn ${adminOpts.freeBuild?'pri':''}" onclick="toggleAdminOpt('freeBuild')">${adminOpts.freeBuild?'✓':'○'} Бесплатная стройка</button>
+        <button class="btn ${adminOpts.infPower?'pri':''}" onclick="toggleAdminOpt('infPower')">${adminOpts.infPower?'✓':'○'} +99 999 МВт энергии</button>
+      </div>
+      <div class="g4">
+        <button class="btn adm" onclick="adminGiveAll(500)">+500 всего</button>
+        <button class="btn" onclick="adminAddSci(500)">+500 науки</button>
+        <button class="btn" onclick="adminAllTech()">Все техн.</button>
+        <button class="btn saf" onclick="adminCompletePhase()">Проп. этап</button>
+      </div>
+      <div><div class="np-lbl" style="margin-bottom:5px">БЕСКОНЕЧНАЯ СФЕРА (СЛОЙ ${sp.activeLayer}, ЗАВЕРШЕНО ${sp.completedLayers})</div>
+        <div class="g4">
+          <button class="btn pri" onclick="orbitScaleLayer(1)">+1 Слой</button>
+          <button class="btn adm" onclick="orbitScaleLayer(5)">+5 Слоёв</button>
+          <button class="btn" onclick="orbitScaleLayer(10)">+10 Слоёв</button>
+          <button class="btn saf" onclick="adminSphereReset()">Сброс Сферы</button>
+        </div>
+      </div>
+      <div><div class="np-lbl" style="margin-bottom:5px">ВЫДАТЬ +100 РЕСУРСА</div>
+        <div class="g3">${Object.values(ITEMS).map(it=>`<button class="btn sm" style="justify-content:space-between" onclick="adminGiveItem('${it.id}',100)"><span class="row" style="gap:5px">${itemIcon(it.id,15)}<span>${it.short}</span></span><b class="mono">${fmtNum(state.inventory[it.id]||0)}</b></button>`).join('')}</div>
+      </div>`;
+  }
+
+  function showToast(msg, accent = false) {
+    const d = document.createElement('div'); d.className = 'toast-item' + (accent ? ' accent' : ''); d.textContent = msg;
+    $('toastBox').appendChild(d);
+    setTimeout(() => { d.style.opacity = '0'; d.style.transition = 'opacity .25s'; setTimeout(() => d.remove(), 260); }, 3100);
+  }
+
+  // =========================================================================
+  // 10. SPARSE SAVE/LOAD (10x LIGHTER, BACKWARD COMPATIBLE) & WINDOW ACTIONS
+  // =========================================================================
+  function saveGame(toast = false) {
+    if (!state) return;
+    try {
+      const payload = {
+        v: 2, paused: state.paused, missionIndex: state.missionIndex, science: state.science,
+        techs: state.techs, sphere: state.sphere, inventory: state.inventory, power: state.power,
+        stats: state.stats, list: activeBuildings
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+      if (toast) showToast('Прогресс базы сохранён!');
+    } catch (e) {}
+  }
+
+  function loadGame() {
+    try {
+      const r = localStorage.getItem(SAVE_KEY);
+      if (r) {
+        const p = JSON.parse(r);
+        if (p && p.inventory && p.sphere) {
+          if (p.v === 2 && Array.isArray(p.list)) {
+            // Fast sparse v2 save format
+            const buildings = makeEmptyGrid();
+            for (const b of p.list) if (b && b.x >= 0 && b.y >= 0 && b.x < MAP_SIZE && b.y < MAP_SIZE) buildings[b.y][b.x] = b;
+            state = { paused:false, missionIndex:p.missionIndex||0, science:p.science||0, techs:p.techs||{}, sphere:p.sphere, inventory:p.inventory, power:p.power||{produced:60,consumed:0,ratio:1}, stats:p.stats||{produced:{},playTime:0}, buildings };
+          } else if (Array.isArray(p.buildings)) {
+            // Legacy v1 2D-grid migration (supports 32x32 and 96x96!)
+            const oldSz = p.buildings.length, off = Math.floor((MAP_SIZE - oldSz) / 2), buildings = makeEmptyGrid();
+            for (let y = 0; y < oldSz; y++) for (let x = 0; x < oldSz; x++) {
+              const b = p.buildings[y]?.[x]; if (!b || b.type === 'hub' || b.type === 'hub_part') continue;
+              const nx = x + off, ny = y + off;
+              if (nx < 0 || ny < 0 || nx >= MAP_SIZE || ny >= MAP_SIZE) continue;
+              b.x = nx; b.y = ny;
+              if (b.type === 'miner' && !b.minerOre) b.minerOre = p.ores?.[y]?.[x]?.type || 'iron_ore';
+              buildings[ny][nx] = b;
+            }
+            state = { paused:false, missionIndex:p.missionIndex||0, science:p.science||0, techs:p.techs||{}, sphere:p.sphere, inventory:p.inventory, power:p.power||{produced:60,consumed:0,ratio:1}, stats:p.stats||{produced:{},playTime:0}, buildings };
+          }
+          if (state) { rebuildActiveList(); lastNotifiedLayer = getSphereProgress(state).completedLayers; return true; }
+        }
+      }
+    } catch (e) {}
+    state = createInitialState(false); rebuildActiveList(); lastNotifiedLayer = 0; return false;
+  }
+
+  const syncAdminUI = () => {
+    $('btnAdminTop').classList.toggle('admin-on', adminMode);
+    $('spd10').style.display = adminMode ? 'inline-flex' : 'none';
+    if (!adminMode && gameSpeed === 10) setSpeed(1);
+    renderHotbar(); updateHUD(); if (cad2D.isOpen()) cad2D.updateCadTelemetry();
+  };
+
+  Object.assign(window, {
+     hoverDock: id => { if (isTouchDevice) return; hoveredDockTool = id; renderContextCard(); },
+    orbitStep: dir => { main3D.orbit(dir * Math.PI / 4); sfx.click(); },
+    toggleCadErase: () => cad2D.toggleErase(),
+    toggleMobileLeft: () => {
+      closeInspector();
+      const el = document.querySelector('.left-col');
+      const on = el.classList.toggle('mob-open');
+      $('btnMobLeft')?.classList.toggle('active', on);
+      sfx.click();
+    },
+    toggleMobileOrbCard: () => {
+      document.querySelector('.orb-card')?.classList.toggle('mob-open');
+      sfx.click();
+    },
+    stampHoverBlueprint: () => {
+      if (selectedTool !== 'blueprint' || !activeBlueprint) return;
+      const t = (hoverTile.tx >= 0 && hoverTile.ty >= 0) ? hoverTile : main3D.getCenterTile();
+      stampBlueprint(t.tx, t.ty);
+    },
+
+    setSelectedMinerOre: o => { selectedMinerOre = o; renderContextCard(); sfx.click(); },
+    selectTool: id => {
+      if (id && BUILDINGS[id]?.techReq && !state.techs[BUILDINGS[id].techReq] && !(adminMode && adminOpts.freeBuild)) { showToast('Нужна технология [T] или Песочница [F9].', true); sfx.err(); return; }
+      if (id !== 'blueprint') activeBlueprint = null; selectedTool = id; renderHotbar(); sfx.click();
+    },
+    rotateSelection: () => {
+      if (selectedTool === 'blueprint' && activeBlueprint) bpRotation = (bpRotation+1)%4;
+      else if (selectedTool === null) { const b = getBuildingAt(hoverTile.tx, hoverTile.ty); if (b && BUILDINGS[b.type]?.rotatable) { b.dir = (b.dir+1)%4; main3D.syncTileMesh(b.x, b.y); sfx.click(); return; } }
+      else selectedDir = (selectedDir+1)%4;
+      renderContextCard(); sfx.click();
+    },
+    undoAction: () => {
+      if (!undoStack.length) { showToast('Нечего отменять'); return; }
+      const act = undoStack.pop();
+      if (act.kind === 'batch') {
+        for (const s of act.actions) if (state.buildings[s.y]?.[s.x]) { refundCost(s.costPaid); setTile(s.x, s.y, null); main3D.syncTileMesh(s.x, s.y); }
+        showToast(`Отменён чертёж (${act.actions.length} модулей)`);
+      } else if (act.kind === 'place') demolishAt(act.x, act.y, false);
+      else if (act.kind === 'del' && !state.buildings[act.y][act.x] && canAfford(BUILDINGS[act.prev.type].cost)) {
+        payCost(BUILDINGS[act.prev.type].cost);
+        const nb = makeBuilding(act.prev.type, act.x, act.y, act.prev.dir);
+        Object.assign(nb, { recipe:act.prev.recipe, minerOre:act.prev.minerOre, droneMode:act.prev.droneMode, droneItem:act.prev.droneItem });
+        setTile(act.x, act.y, nb); main3D.syncTileMesh(act.x, act.y);
+      }
+      sfx.click(); updateHUD(); renderContextCard();
+    },
+    openCadEditor: () => { closeAllModals(); orbit3D.setOpen(false); $('orbitOverlay').classList.remove('open'); $('cadOverlay').classList.add('open'); cad2D.setOpen(true); sfx.click(); },
+    closeCadEditor: () => { $('cadOverlay').classList.remove('open'); cad2D.setOpen(false); sfx.click(); },
+    loadCadPreset: id => cad2D.loadPreset(id), clearCadGrid: () => cad2D.clear(), rotateCadTool: () => cad2D.rotate(),
+    setCadRecipe: r => cad2D.setRecipe(r), setCadOreHint: o => cad2D.setOreHint(o), setCadDroneCfg: () => cad2D.setDroneCfg(), toggleCadScanlines: () => cad2D.toggleScan(),
+    saveCadAsCustom: () => { const bp = cad2D.compileGridToBlueprint(`Мой чертёж #${customBlueprints.length+1}`); if (!bp) { showToast('Сетка пуста!', true); sfx.err(); return; } customBlueprints.push(bp); saveCustomBPs(); cad2D.refreshPresetDropdown(); sfx.ok(); showToast(`Сохранён: ${bp.name}`); },
+    deployCadTo3D: () => { const bp = cad2D.compileGridToBlueprint('Чертёж из 2D-редактора'); if (!bp) { showToast('Сетка пуста!', true); sfx.err(); return; } activeBlueprint = bp; bpRotation = 0; selectedTool = 'blueprint'; closeCadEditor(); renderHotbar();hoverTile = main3D.getCenterTile(); main3D.updateGhost(hoverTile.tx, hoverTile.ty); sfx.ok(); showToast(`Чертёж готов (${bp.tiles.length} модулей) — ЛКМ на плато!`, true); },
+    openOrbit3D: () => { closeAllModals(); closeCadEditor(); $('orbitOverlay').classList.add('open'); orbit3D.setOpen(true); sfx.click(); },
+    closeOrbit3D: () => { $('orbitOverlay').classList.remove('open'); orbit3D.setOpen(false); sfx.click(); },
+    fitOrbitCamera: () => { orbit3D.fitCamera(); sfx.click(); }, triggerOrbitTestVolley: () => orbit3D.testVolley(),
+    orbitScaleLayer: (n = 1) => {
+      if (!state) return;
+      for (let i = 0; i < n; i++) { const sp = getSphereProgress(state); state.sphere.sails += Math.max(0, sp.reqSails - sp.remSails); state.sphere.nodes += Math.max(0, sp.reqNodes - sp.remNodes); }
+      const sp = getSphereProgress(state); lastNotifiedLayer = sp.completedLayers; orbit3D.forceResync();
+      if (orbit3D.isOpen()) { orbit3D.testVolley(); orbit3D.fitCamera(); }
+      sfx.layer(); updateHUD(); if ($('adminModal').classList.contains('open')) renderAdminModal();
+      showToast(`Сфера расширена! Слоёв: ${sp.completedLayers} · ${fmtPower(getSphereMW(state))}`, true);
+    },
+    openModal: id => { closeAllModals(); $(id)?.classList.add('open'); if (id==='techModal') renderTechModal(); if (id==='craftModal') renderCraftModal(); if (id==='adminModal') renderAdminModal(); sfx.click(); },
+    closeAllModals: () => ['techModal','craftModal','adminModal','welcomeModal'].forEach(id => $(id)?.classList.remove('open')),
+    closeInspector: () => { inspectedTile = null; $('inspectorCard').style.display = 'none'; },
+    toggleMissionCard: () => { const b = $('missionBody'), hid = b.style.display === 'none'; b.style.display = hid ? 'block' : 'none'; $('missionMinBtn').textContent = hid ? 'Свернуть' : 'Открыть'; },
+    toggleChainGuide: () => { const g = $('chainGuideBox'); if (g) g.style.display = g.style.display === 'none' ? 'flex' : 'none'; sfx.click(); },
+    centerCamera: () => { main3D.center(); sfx.click(); },
+    toggleCameraMode: () => { const top = main3D.toggleTop(); $('btnCamMode').textContent = top ? 'Вид сверху' : '3D Вид'; $('btnCamMode').classList.toggle('active', top); sfx.click(); },
+    setSpeed: v => { gameSpeed = v; if (state) state.paused = false; $('btnPause').classList.remove('active'); [1,2,4,10].forEach(n => $('spd'+n)?.classList.toggle('active', n===v)); sfx.click(); },
+    togglePause: () => { if (!state) return; state.paused = !state.paused; $('btnPause').classList.toggle('active', state.paused); },
+    toggleAudio: () => { sfx.on = !sfx.on; $('btnAudio').textContent = sfx.on ? 'Звук: Вкл' : 'Звук: Выкл'; },
+    saveGame, demolishAt,
+    setMinerOreAt: (x, y, o) => { const b = getBuildingAt(x,y); if (b?.type==='miner') { b.minerOre = o; b.outItem = null; selectedMinerOre = o; main3D.syncTileMesh(x,y); renderInspector(); sfx.click(); } },
+    setAsmRecipe: (x, y, r) => { const b = getBuildingAt(x,y); if (b) { b.recipe = r; copiedRecipe = r; main3D.syncTileMesh(x,y); renderInspector(); sfx.click(); } },
+    collectSilo: (x, y) => { const b = getBuildingAt(x,y); if (b?.storeItem && b.storeQty > 0) { state.inventory[b.storeItem] = (state.inventory[b.storeItem]||0) + b.storeQty; b.storeQty = 0; b.storeItem = null; updateHUD(); sfx.ok(); } },
+    setDroneMode: (x, y, m) => { const b = getBuildingAt(x,y); if (b) { b.droneMode = m; main3D.syncTileMesh(x,y); renderInspector(); sfx.click(); } },
+    setDroneItem: (x, y, it) => { const b = getBuildingAt(x,y); if (b) { b.droneItem = it; renderInspector(); sfx.click(); } },
+    loadB: (x, y, item) => { const b = getBuildingAt(x,y); if (!b) return; const t = Math.min(item==='coal'?5:2, state.inventory[item]||0); if (t <= 0) { showToast(`Нет «${ITEMS[item].name}» в Хабе`, true); sfx.err(); return; } state.inventory[item] -= t; b.inputs[item] = (b.inputs[item]||0) + t; updateHUD(); sfx.click(); },
+    rotAt: (x, y) => { const b = getBuildingAt(x,y); if (b && BUILDINGS[b.type].rotatable) { b.dir = (b.dir+1)%4; main3D.syncTileMesh(x,y); renderInspector(); sfx.click(); } },
+    unlockTech: id => { const t = TECHS.find(x=>x.id===id); if (!t || state.techs[id] || state.science < t.cost) { sfx.err(); return; } state.science -= t.cost; state.techs[id] = true; sfx.ok(); renderTechModal(); renderHotbar(); updateHUD(); showToast(`Изучено: ${t.name}!`, true); },
+    handCraft: (out, cost, n) => { let m = 0; for (let i = 0; i < n && canAfford(cost); i++) { payCost(cost); state.inventory[out] = (state.inventory[out]||0) + 1; state.stats.produced[out] = (state.stats.produced[out]||0) + 1; m++; } if (!m) { showToast('Не хватает материалов', true); sfx.err(); return; } sfx.build(); renderCraftModal(); updateHUD(); },
+    toggleAdminMode: () => { adminMode = !adminMode; syncAdminUI(); renderAdminModal(); sfx.ok(); showToast(adminMode ? 'Песочница включена!' : 'Песочница выключена', adminMode); },
+    toggleAdminOpt: k => { adminOpts[k] = !adminOpts[k]; if (!adminMode) adminMode = true; syncAdminUI(); renderAdminModal(); sfx.click(); },
+    adminGiveAll: q => { for (const k of Object.keys(ITEMS)) state.inventory[k] = (state.inventory[k]||0) + q; renderAdminModal(); updateHUD(); sfx.ok(); showToast(`+${q} всех ресурсов`); },
+    adminAddSci: q => { state.science += q; renderAdminModal(); updateHUD(); sfx.ok(); },
+    adminAllTech: () => { for (const t of TECHS) state.techs[t.id] = true; renderHotbar(); renderAdminModal(); updateHUD(); sfx.ok(); showToast('Все технологии открыты!'); },
+    adminCompletePhase: () => { if (state.missionIndex < MISSIONS.length) { state.missionIndex++; updateHUD(); renderAdminModal(); sfx.ok(); } },
+    adminGiveItem: (id, q) => { state.inventory[id] = (state.inventory[id]||0) + q; renderAdminModal(); updateHUD(); sfx.build(); },
+    adminSphereReset: () => { state.sphere.sails = state.sphere.nodes = lastNotifiedLayer = 0; orbit3D.forceResync(); updateHUD(); renderAdminModal(); sfx.del(); showToast('Сфера сброшена к Слою 1'); },
+    startSession: quick => { state = createInitialState(quick); rebuildActiveList(); drones = []; undoStack = []; lastNotifiedLayer = 0; orbit3D.forceResync(); saveGame(false); closeAllModals(); main3D.rebuildWorldMeshes(); main3D.center(); renderHotbar(); updateHUD(); sfx.ok(); }
+  });
+
+  // =========================================================================
+  // 11. MAIN LOOP & SAFE BOOT
+  // =========================================================================
+  let lastTime = performance.now(), hudT = 0, saveT = 0, booted = false;
+  function mainLoop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000); lastTime = now;
+    if (state) {
+      if (!cad2D.isOpen() && !orbit3D.isOpen()) {
+        const sp = 18 * dt;
+        const dx = (keys.d||keys['в']||keys.arrowright?sp:0) - (keys.a||keys['ф']||keys.arrowleft?sp:0);
+        const dz = (keys.w||keys['ц']||keys.arrowup?sp:0) - (keys.s||keys['ы']||keys.arrowdown?sp:0);
+        if (dx || dz) main3D.pan(dx, dz);
+        if (keys.q || keys['й']) main3D.orbit(-1.8 * dt);
+        if (keys.e || keys['у']) main3D.orbit(1.8 * dt);
+      }
+      if (!state.paused) for (let i = 0; i < gameSpeed; i++) stepSim(dt);
+      if (orbit3D.isOpen()) orbit3D.render(dt);
+      else if (cad2D.isOpen()) cad2D.render(now);
+      else main3D.render(dt, now);
+      if ((hudT += dt) >= .25) { hudT = 0; updateHUD(); }
+      if ((saveT += dt) >= 15) { saveT = 0; saveGame(false); }
+    }
+    requestAnimationFrame(mainLoop);
+  }
+
+  window.addEventListener('resize', () => { main3D.resize(); cad2D.resize(); orbit3D.resize(); });
+  function boot() {
+    if (booted) return; booted = true;
+    try {
+      loadCustomBPs(); const hadSave = loadGame();
+      main3D.init(); cad2D.initUI(); renderHotbar(); updateHUD();
+      if (!hadSave) $('welcomeModal').classList.add('open');
+      lastTime = performance.now(); requestAnimationFrame(mainLoop);
+    } catch (err) {
+      console.error('HELIOS 3D Boot Error:', err);
+      document.body.innerHTML = `<div style="padding:24px;font-family:monospace;background:#191816;color:#f4f1ea;height:100vh"><h2 style="color:#e0521f">ОШИБКА ЗАПУСКА HELIOS 3D</h2><pre>${err?.stack || err}</pre></div>`;
+    }
+  }
+  window.onload = boot;
+  if (document.readyState === 'complete' || document.readyState === 'interactive') boot();
+})();
+</script>
+</body>
+</html>
